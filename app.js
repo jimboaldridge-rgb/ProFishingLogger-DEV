@@ -1,9 +1,9 @@
-import {model as m} from "./model.js?v=0.2.7";
-import {setup} from "./setup.js?v=0.2.7";
-import {bindRepeat} from "./repeat.js?v=0.2.7";
-import {locationLabel} from "./location.js?v=0.2.7";
-import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.7";
-import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.7";
+import {model as m} from "./model.js?v=0.2.8";
+import {setup} from "./setup.js?v=0.2.8";
+import {bindRepeat} from "./repeat.js?v=0.2.8";
+import {locationLabel} from "./location.js?v=0.2.8";
+import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.8";
+import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.8";
 const $=id=>document.getElementById(id);
 let db,active=null,completed=[],weight=64,busy=false,timeMode=0;
 const status=(message,error=false)=>{$("status").textContent=message;$("status").classList.toggle("error",error);};
@@ -16,7 +16,12 @@ function show(which){for(const id of ["landing","setup","active","summary","hist
 const fmtWeight=n=>Math.floor(n/16)+" lb "+n%16+" oz";
 
 function options(el,values){for(const v of values){const o=document.createElement("option");o.value=v;o.textContent=v;el.append(o);}}
-options($("detailSpecies"),Object.keys(m.weights));
+options($("detailSpecies"),Object.keys(m.weights));options($("detailMethod"),m.methods);
+let detailOpenedAt=0,detailDefaultTime="",detailDistances={};
+function localDateTime(ms){const d=new Date(ms),pad=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;}
+function paintDistance(){const method=$("detailMethod").value,visible=m.distanceMethod(method);$("distanceField").hidden=!visible;$("catchDistance").disabled=!visible;$("catchDistance").value=visible?(detailDistances[method]??""):"";}
+$("detailMethod").onchange=paintDistance;$("catchDistance").oninput=()=>{detailDistances[$("detailMethod").value]=$("catchDistance").value;};
+function selectedCatchTime(){const v=$("catchTime").value;if(v===detailDefaultTime||v===detailDefaultTime.replace(/:00$/,""))return detailOpenedAt;const at=new Date(v).getTime();if(!Number.isFinite(at))throw Error("Enter a valid catch time.");return at;}
 function render(){
  if(!active)return;
  const c=m.context(active),t=m.totals(active);
@@ -44,6 +49,7 @@ function history(){
  for(const s of [...completed].sort((a,b)=>b.startedAt-a.startedAt)){
   const t=m.totals(s),hours=m.fishingTime(s,s.endedAt)/3600000;
   entry($("historyList"),[s.venue,s.lake,new Date(s.startedAt).toLocaleDateString("en-GB"),t.caught+" fish · "+fmtWeight(t.weightOz)+(t.estimated?" (includes estimates)":"")+(t.unknown?" · "+t.unknown+" unweighed":""),clock(s.endedAt-s.startedAt)].filter(Boolean).join(" · "));
+  const catches=s.events.filter(e=>e.type==="catch").sort((a,b)=>a.at-b.at);if(catches.length){const details=document.createElement("details"),title=document.createElement("summary");details.className="entry";title.textContent=catches.length+" catch record"+(catches.length===1?"":"s");details.append(title);for(const e of catches)entry(details,[new Date(e.at).toLocaleString("en-GB"),e.species,e.weightOz==null?"Not weighed":fmtWeight(e.weightOz),e.method??e.context?.method,e.distanceMetres!=null?e.distanceMetres+" m":"",e.note].filter(Boolean).join(" · "));$("historyList").append(details);}
   const photos=s.events.filter(e=>e.type==="catch"&&jpegBytes(e.photo)>0);
   if(photos.length){const details=document.createElement("details");details.className="entry photo-diary";const title=document.createElement("summary");title.textContent=photos.length+" catch photograph"+(photos.length===1?"":"s");details.append(title);for(const e of photos){const fig=document.createElement("figure"),img=document.createElement("img"),cap=document.createElement("figcaption");img.src=e.photo;img.loading="lazy";img.alt=e.species+" catch photograph";cap.textContent=[e.species,e.weightOz==null?"Not weighed":fmtWeight(e.weightOz),new Date(e.at).toLocaleString("en-GB"),e.note].filter(Boolean).join(" · ");fig.append(img,cap);details.append(fig);}$("historyList").append(details);}
   const key=JSON.stringify([s.venue.toLowerCase(),s.lake.toLowerCase()]);
@@ -76,14 +82,14 @@ $("takePhoto").onclick=()=>{$("detailError").textContent="";$("cameraFile").clic
 $("choosePhoto").onclick=()=>{$("detailError").textContent="";$("libraryFile").click();};
 for(const id of ["cameraFile","libraryFile"])$(id).onchange=()=>selectPhoto($(id));
 $("removePhoto").onclick=()=>{clearPhoto();$("detailError").textContent="";};
-$("detail").onclick=()=>{if(!canCatch()||$("detailDialog").open||$("quickDialog").open)return;const species=m.context(active).species;$("detailSpecies").value=Object.hasOwn(m.weights,species)?species:"Common carp";const w=active.settings.weights[$("detailSpecies").value]??m.weights[$("detailSpecies").value];weight=w??0;$("weightKind").value=w==null?"unknown":"estimated";$("catchNote").value="";$("detailError").textContent="";clearPhoto();renderWeight();$("detailDialog").showModal();};
+$("detail").onclick=()=>{if(!canCatch()||$("detailDialog").open||$("quickDialog").open)return;detailOpenedAt=Date.now();detailDefaultTime=localDateTime(detailOpenedAt);$("catchTime").value=detailDefaultTime;detailDistances={};for(const e of active.events){if(e.type==="catch"&&e.distanceMetres!=null)detailDistances[e.method??e.context?.method]=e.distanceMetres;}$("detailMethod").value=m.context(active).method;paintDistance();const species=m.context(active).species;$("detailSpecies").value=Object.hasOwn(m.weights,species)?species:"Common carp";const w=active.settings.weights[$("detailSpecies").value]??m.weights[$("detailSpecies").value];weight=w??0;$("weightKind").value=w==null?"unknown":"estimated";$("catchNote").value="";$("detailError").textContent="";clearPhoto();renderWeight();$("detailDialog").showModal();};
 $("cancelDetail").onclick=()=>{if(!busy)$("detailDialog").close();};
 $("detailDialog").addEventListener("cancel",e=>{if(busy)e.preventDefault();});
 $("detailDialog").addEventListener("close",()=>{if(!$("detailDialog").open)clearPhoto();});
 $("detailSpecies").onchange=()=>{if(!active)return;const w=active.settings.weights[$("detailSpecies").value]??m.weights[$("detailSpecies").value];weight=w??0;$("weightKind").value=w==null?"unknown":"estimated";renderWeight();};
 $("weightKind").onchange=renderWeight;
 for(const b of document.querySelectorAll("[data-delta]"))bindRepeat(b,()=>{if(!$("detailDialog").open||busy)return;weight=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,weight+Number(b.dataset.delta)));renderWeight();});
-$("detailForm").onsubmit=async e=>{e.preventDefault();if(!canCatch()||photoPending)return;$("detailError").textContent="";$("saveDetail").disabled=true;$("cancelDetail").disabled=true;await run(async()=>{await save(m.detailed(active,{species:$("detailSpecies").value,weightOz:weight,weightKind:$("weightKind").value,note:$("catchNote").value,photo}),"Detailed catch saved.");$("detailDialog").close();},err=>{$("detailError").textContent="Not saved: "+err.message;});photoButtons();};
+$("detailForm").onsubmit=async e=>{e.preventDefault();if(!canCatch()||photoPending)return;$("detailError").textContent="";$("saveDetail").disabled=true;$("cancelDetail").disabled=true;await run(async()=>{await save(m.detailed(active,{species:$("detailSpecies").value,weightOz:weight,weightKind:$("weightKind").value,note:$("catchNote").value,photo,at:selectedCatchTime(),method:$("detailMethod").value,distanceMetres:!$("catchDistance").disabled&&$("catchDistance").value!==""?Number($("catchDistance").value):null}),"Detailed catch saved.");$("detailDialog").close();},err=>{$("detailError").textContent="Not saved: "+err.message;});photoButtons();};
 function change(patch){return run(async()=>{if(active)await save(m.append(active,"change",{patch}),"Selection saved.");});}
 for(const [key,values] of [["bait",m.baits],["method",m.methods]])for(const [suffix,delta] of [["Prev",-1],["Next",1]])bindRepeat($(key+suffix),()=>{if(active&&m.phase(active)==="fishing"){const i=values.indexOf(m.context(active)[key]);return change({[key]:values[(i+delta+values.length)%values.length]});}});
 

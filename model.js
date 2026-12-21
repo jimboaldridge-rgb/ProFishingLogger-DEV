@@ -22,12 +22,16 @@ export const model = (function makeModel(){
     if(!Object.hasOwn(weights,species))throw Error("Select a species.");
     return append(s,"catch",{species,context:{...context(s),species},weightOz:null,weightKind:"unknown",mode:"quick"},now);
   }
+  function distanceMethod(method){return /bomb|feeder/i.test(method||"");}
   function detailed(s,d,now=Date.now()){
     if(!Object.hasOwn(weights,d.species)) throw Error("Select a species.");
     if(!["measured","estimated","unknown"].includes(d.weightKind)) throw Error("Select weight type.");
     const w=d.weightKind==="unknown"?null:d.weightOz;
     if(w!==null&&(!Number.isSafeInteger(w)||w<1)) throw Error("Enter a positive weight or select not weighed.");
-    return append(s,"catch",{species:d.species,context:{...context(s),species:d.species},weightOz:w,weightKind:d.weightKind,mode:"detailed",note:d.note||"",photo:d.photo||null},now);
+    const method=d.method??context(s).method;if(!methods.includes(method))throw Error("Select a method.");
+    const at=d.at??now;if(d.at!=null&&(!Number.isFinite(at)||at>now||!intervals(s).some(i=>at>=i.start&&at<=(i.end??now))))throw Error("Catch time must be within a recorded fishing period and not in the future.");
+    const distance=distanceMethod(method)&&d.distanceMetres!=null?d.distanceMetres:null;if(distance!==null&&(!Number.isFinite(distance)||distance<=0))throw Error("Enter a positive distance in metres.");
+    return append(s,"catch",{species:d.species,context:{...context(s),species:d.species,method},method,distanceMetres:distance,recordedAt:now,weightOz:w,weightKind:d.weightKind,mode:"detailed",note:d.note||"",photo:d.photo||null},at);
   }
   function undo(s){
     if(s.endedAt!==null) throw Error("Session is complete.");
@@ -46,10 +50,10 @@ export const model = (function makeModel(){
   function beginFishing(s,now=Date.now()){if(!["preparing","paused"].includes(phase(s)))throw Error("Cannot start fishing in this state.");return {...s,phase:"fishing",fishingIntervals:[...intervals(s),{start:Math.max(s.startedAt,now),end:null}]};}
   function stopFishing(s,now=Date.now()){if(phase(s)!=="fishing")throw Error("Not fishing.");return {...s,phase:"paused",fishingIntervals:intervals(s).map(i=>i.end===null?{...i,end:Math.max(i.start,now)}:i)};}
   function timing(s,now=Date.now(),n=5){
-    const iv=intervals(s),last=iv.at(-1),groups=iv.map(i=>s.events.filter(e=>["catch","lost","missed","recast"].includes(e.type)&&e.at>=i.start&&e.at<=(i.end??now)).map(e=>e.at));
+    const iv=intervals(s),last=iv.at(-1),groups=iv.map(i=>s.events.filter(e=>["catch","lost","missed","recast"].includes(e.type)&&e.at>=i.start&&e.at<=(i.end??now)).map(e=>e.at).sort((a,b)=>a-b));
     const gaps=groups.flatMap(a=>a.slice(1).map((t,i)=>Math.max(0,t-a[i]))).slice(-n),recent=groups.at(-1)||[];
     return {elapsed:fishingTime(s,now),sessionElapsed:Math.max(0,(s.endedAt??now)-s.startedAt),last:last?Math.max(0,(last.end??now)-(recent.at(-1)??last.start)):0,average:gaps.length?gaps.reduce((x,y)=>x+y,0)/gaps.length:null};
   }
   function end(s,now=Date.now()){const stopped=phase(s)==="fishing"?stopFishing(s,now):s;return {...stopped,phase:"ended",endedAt:Math.max(s.startedAt,now)};}
-  return {weights,baits,methods,start,context,append,quick,detailed,undo,totals,timing,end,phase,beginFishing,stopFishing,fishingTime};
+  return {weights,baits,methods,distanceMethod,start,context,append,quick,detailed,undo,totals,timing,end,phase,beginFishing,stopFishing,fishingTime};
 })();
