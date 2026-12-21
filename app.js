@@ -1,9 +1,9 @@
-import {model as m} from "./model.js?v=0.2.9";
-import {setup} from "./setup.js?v=0.2.9";
-import {bindRepeat} from "./repeat.js?v=0.2.9";
-import {locationLabel} from "./location.js?v=0.2.9";
-import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.9";
-import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.9";
+import {model as m} from "./model.js?v=0.2.10";
+import {setup} from "./setup.js?v=0.2.10";
+import {bindRepeat} from "./repeat.js?v=0.2.10";
+import {locationLabel} from "./location.js?v=0.2.10";
+import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.10";
+import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.10";
 const $=id=>document.getElementById(id);
 let db,active=null,completed=[],weight=64,busy=false,timeMode=0;
 const status=(message,error=false)=>{$("status").textContent=message;$("status").classList.toggle("error",error);};
@@ -15,14 +15,20 @@ async function save(next,message){await put(next);active=next;render();status(me
 function show(which){for(const id of ["landing","setup","active","summary","history"])$(id).hidden=!which.includes(id);const isActive=which.includes("active");$("appHeader").hidden=!which.includes("landing");const weatherButton=$("headerWeather"),weatherParent=isActive?$("timerRow"):$("appHeader");if(weatherButton.parentElement!==weatherParent)weatherParent.appendChild(weatherButton);document.querySelector("main").classList.toggle("is-fishing",isActive&&!!active&&m.phase(active)==="fishing");setup.setHeader(isActive?active:setup.plan,which.includes("landing")||isActive);}
 const fmtWeight=n=>Math.floor(n/16)+" lb "+n%16+" oz";
 
-function options(el,values){for(const v of values){const o=document.createElement("option");o.value=v;o.textContent=v;el.append(o);}}
-options($("detailSpecies"),Object.keys(m.weights));options($("detailMethod"),m.methods);
-let detailOpenedAt=0,detailDistances={};
+let detailOpenedAt=0,detailDistances={},detailSpecies="",detailMethod="",detailWeightKind="estimated";
 const measureFields=[["catchDistance","distanceMetres"],["catchTurns","reelTurns"],["catchSections","poleSections"]];
-function paintDistance(){const method=$("detailMethod").value,cast=m.distanceMethod(method),pole=m.poleMethod(method);$("distanceField").hidden=!cast;$("poleField").hidden=!pole;for(const [id,key] of measureFields){const el=$(id),visible=key==="poleSections"?pole:cast;el.disabled=!visible;el.value=visible?(detailDistances[method]?.[key]??""):"";}}
-$("detailMethod").onchange=paintDistance;for(const [id,key] of measureFields)$(id).oninput=()=>{const method=$("detailMethod").value;if(method&&!$(id).disabled)(detailDistances[method]??={})[key]=$(id).value;};
-function selectedCatchTime(){return m.resolveCatchTime(active,$("catchTime").value,detailOpenedAt);}
-function measureValue(id){const el=$(id);return el.disabled||el.value===""?null:Number(el.value);}
+const weightKinds=["estimated","measured","unknown"],weightLabels={estimated:"Estimated",measured:"Measured",unknown:"Not weighed"};
+function cycleChoice(values,current,delta){const i=values.indexOf(current);return values[(i+delta+values.length)%values.length];}
+function paintChoices(){$("detailSpecies").textContent=detailSpecies||"Select species";$("detailMethod").textContent=detailMethod||"Select method";$("weightKind").textContent=weightLabels[detailWeightKind];}
+function paintDistance(){const cast=m.distanceMethod(detailMethod),pole=m.poleMethod(detailMethod);$("distanceField").hidden=!cast;$("poleField").hidden=!pole;for(const [id,key] of measureFields){const visible=key==="poleSections"?pole:cast;$(id).textContent=visible?(detailDistances[detailMethod]?.[key]??0):0;$(id+"Prev").disabled=!visible;$(id+"Next").disabled=!visible;}}
+function measureValue(id){const key=measureFields.find(([name])=>name===id)[1],visible=key==="poleSections"?m.poleMethod(detailMethod):m.distanceMethod(detailMethod);return visible?(detailDistances[detailMethod]?.[key]??null):null;}
+function bindDetailCycle(id,step){for(const [suffix,delta] of [["Prev",-1],["Next",1]])bindRepeat($(id+suffix),()=>{if(!$("detailDialog").open||busy)return;step(delta);});}
+bindDetailCycle("detailSpecies",delta=>{detailSpecies=cycleChoice(["",...Object.keys(m.weights)],detailSpecies,delta);paintChoices();});
+bindDetailCycle("detailMethod",delta=>{detailMethod=cycleChoice(["",...m.methods],detailMethod,delta);paintChoices();paintDistance();});
+bindDetailCycle("weightKind",delta=>{detailWeightKind=cycleChoice(weightKinds,detailWeightKind,delta);paintChoices();renderWeight();});
+for(const [id,key] of measureFields)bindDetailCycle(id,delta=>{if($(id+"Prev").disabled)return;const old=measureValue(id)??0,next=Math.max(0,Math.min(9999,old+delta));(detailDistances[detailMethod]??={})[key]=next===0?null:next;paintDistance();});
+bindDetailCycle("pounds",delta=>{weight=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,weight+16*delta));renderWeight();});
+bindDetailCycle("ounces",delta=>{weight=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,weight+delta));renderWeight();});
 function render(){
  if(!active)return;
  const c=m.context(active),t=m.totals(active);
@@ -42,7 +48,7 @@ function tick(){if(!active)return;const now=Date.now(),t=m.timing(active,now),di
 $("timeDisplay").onclick=()=>{timeMode=nextTimeMode(timeMode);tick();};
 $("appSettings").onclick=()=>{if(!$("appSettingsDialog").open)$("appSettingsDialog").showModal();};
 $("closeAppSettings").onclick=()=>$("appSettingsDialog").close();
-function renderWeight(){$("pounds").textContent=Math.floor(weight/16);$("ounces").textContent=weight%16;$("weightControls").hidden=$("weightKind").value==="unknown";}
+function renderWeight(){$("pounds").textContent=Math.floor(weight/16);$("ounces").textContent=weight%16;$("weightControls").hidden=detailWeightKind==="unknown";}
 function entry(parent,text){const div=document.createElement("div");div.className="entry";div.textContent=text;parent.append(div);}
 function history(){
  $("historyList").replaceChildren();$("statsList").replaceChildren();
@@ -83,14 +89,11 @@ $("takePhoto").onclick=()=>{$("detailError").textContent="";$("cameraFile").clic
 $("choosePhoto").onclick=()=>{$("detailError").textContent="";$("libraryFile").click();};
 for(const id of ["cameraFile","libraryFile"])$(id).onchange=()=>selectPhoto($(id));
 $("removePhoto").onclick=()=>{clearPhoto();$("detailError").textContent="";};
-$("detail").onclick=()=>{if(!canCatch()||$("detailDialog").open||$("quickDialog").open)return;detailOpenedAt=Date.now();$("catchTime").value=m.catchClock(detailOpenedAt);detailDistances={};for(const e of active.events){if(e.type!=="catch")continue;const method=e.method??e.context?.method;if(!method)continue;for(const [,key] of measureFields)if(e[key]!=null)(detailDistances[method]??={})[key]=e[key];}$("detailMethod").value="";paintDistance();$("detailSpecies").value="";weight=0;$("weightKind").value="estimated";$("catchNote").value="";$("detailError").textContent="";clearPhoto();renderWeight();$("detailDialog").showModal();};
+$("detail").onclick=()=>{if(!canCatch()||$("detailDialog").open||$("quickDialog").open)return;detailOpenedAt=Date.now();detailDistances={};for(const e of active.events){if(e.type!=="catch")continue;const method=e.method??e.context?.method;if(!method)continue;for(const [,key] of measureFields)if(e[key]!=null)(detailDistances[method]??={})[key]=e[key];}detailMethod="";detailSpecies="";weight=0;detailWeightKind="estimated";paintChoices();paintDistance();$("catchNote").value="";$("detailError").textContent="";clearPhoto();renderWeight();$("detailDialog").showModal();};
 $("cancelDetail").onclick=()=>{if(!busy)$("detailDialog").close();};
 $("detailDialog").addEventListener("cancel",e=>{if(busy)e.preventDefault();});
 $("detailDialog").addEventListener("close",()=>{if(!$("detailDialog").open)clearPhoto();});
-$("detailSpecies").onchange=()=>{if(!active)return;const w=active.settings.weights[$("detailSpecies").value]??m.weights[$("detailSpecies").value];weight=w??0;$("weightKind").value=w==null?"unknown":"estimated";renderWeight();};
-$("weightKind").onchange=renderWeight;
-for(const b of document.querySelectorAll("[data-delta]"))bindRepeat(b,()=>{if(!$("detailDialog").open||busy||!$("detailSpecies").value)return;weight=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,weight+Number(b.dataset.delta)));renderWeight();});
-$("detailForm").onsubmit=async e=>{e.preventDefault();if(!canCatch()||photoPending)return;$("detailError").textContent="";$("saveDetail").disabled=true;$("cancelDetail").disabled=true;await run(async()=>{await save(m.detailed(active,{species:$("detailSpecies").value,weightOz:weight,weightKind:$("weightKind").value,note:$("catchNote").value,photo,at:selectedCatchTime(),method:$("detailMethod").value,distanceMetres:measureValue("catchDistance"),reelTurns:measureValue("catchTurns"),poleSections:measureValue("catchSections")}),"Detailed catch saved.");$("detailDialog").close();},err=>{$("detailError").textContent="Not saved: "+err.message;});photoButtons();};
+$("detailForm").onsubmit=async e=>{e.preventDefault();if(!canCatch()||photoPending)return;$("detailError").textContent="";$("saveDetail").disabled=true;$("cancelDetail").disabled=true;await run(async()=>{await save(m.detailed(active,{species:detailSpecies,weightOz:weight,weightKind:detailWeightKind,note:$("catchNote").value,photo,at:detailOpenedAt,method:detailMethod,distanceMetres:measureValue("catchDistance"),reelTurns:measureValue("catchTurns"),poleSections:measureValue("catchSections")}),"Detailed catch saved.");$("detailDialog").close();},err=>{$("detailError").textContent="Not saved: "+err.message;});photoButtons();};
 function change(patch){return run(async()=>{if(active)await save(m.append(active,"change",{patch}),"Selection saved.");});}
 for(const [key,values] of [["bait",m.baits],["method",m.methods]])for(const [suffix,delta] of [["Prev",-1],["Next",1]])bindRepeat($(key+suffix),()=>{if(active&&m.phase(active)==="fishing"){const i=values.indexOf(m.context(active)[key]);return change({[key]:values[(i+delta+values.length)%values.length]});}});
 
