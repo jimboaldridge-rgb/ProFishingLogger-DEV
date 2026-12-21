@@ -1,9 +1,9 @@
-import {model as m} from "./model.js?v=0.2.5";
-import {setup} from "./setup.js?v=0.2.5";
-import {bindRepeat} from "./repeat.js?v=0.2.5";
-import {locationLabel} from "./location.js?v=0.2.5";
-import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.5";
-import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.5";
+import {model as m} from "./model.js?v=0.2.6";
+import {setup} from "./setup.js?v=0.2.6";
+import {bindRepeat} from "./repeat.js?v=0.2.6";
+import {locationLabel} from "./location.js?v=0.2.6";
+import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.6";
+import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.6";
 const $=id=>document.getElementById(id);
 let db,active=null,completed=[],weight=64,busy=false,timeMode=0;
 const status=(message,error=false)=>{$("status").textContent=message;$("status").classList.toggle("error",error);};
@@ -12,7 +12,7 @@ function readAll(){return new Promise((resolve,reject)=>{const r=db.transaction(
 function put(s){return new Promise((resolve,reject)=>{const tx=db.transaction("sessions","readwrite");tx.objectStore("sessions").put(s);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Storage write aborted"));tx.onerror=()=>reject(tx.error||Error("Storage write failed"));});}
 async function run(task,onError){if(busy||!db)return;busy=true;try{await task();}catch(e){status("Not saved: "+e.message,true);onError?.(e);}finally{busy=false;}}
 async function save(next,message){await put(next);active=next;render();status(message);}
-function show(which){for(const id of ["landing","setup","active","summary","history"])$(id).hidden=!which.includes(id);const isActive=which.includes("active");setup.setHeader(isActive?active:setup.plan,which.includes("landing")||isActive);}
+function show(which){for(const id of ["landing","setup","active","summary","history"])$(id).hidden=!which.includes(id);const isActive=which.includes("active");$("appHeader").hidden=!(which.includes("landing")||isActive);document.querySelector("main").classList.toggle("is-fishing",isActive&&!!active&&m.phase(active)==="fishing");setup.setHeader(isActive?active:setup.plan,which.includes("landing")||isActive);}
 const fmtWeight=n=>Math.floor(n/16)+" lb "+n%16+" oz";
 
 function options(el,values){for(const v of values){const o=document.createElement("option");o.value=v;o.textContent=v;el.append(o);}}
@@ -28,7 +28,7 @@ function render(){
  $("bait").textContent=c.bait;$("method").textContent=c.method;
  $("waterDisplay").textContent=c.water===null?"—":c.water.toFixed(1)+"°C";
  $("quickLabel").textContent="Silverfish · hold for species";
- const phase=m.phase(active);$("catchControls").disabled=phase!=="fishing";$("fishingAction").textContent=phase==="fishing"?"STOP FISHING":phase==="paused"?"RESUME FISHING":"START FISHING";$("fishingAction").className=phase==="fishing"?"red":"green";$("phaseStatus").textContent=phase==="preparing"?"Session started · preparing":phase==="paused"?"Fishing paused":"Fishing in progress";$("end").hidden=phase==="fishing";if(phase!=="fishing"){if($("detailDialog").open)$("detailDialog").close();if($("quickDialog").open)$("quickDialog").close();}
+ const phase=m.phase(active);document.querySelector("main").classList.toggle("is-fishing",phase==="fishing");$("sessionInfo").hidden=phase==="fishing";$("phaseStatus").hidden=phase==="fishing";$("catchControls").disabled=phase!=="fishing";$("fishingAction").textContent=phase==="fishing"?"STOP FISHING":phase==="paused"?"RESUME FISHING":"START FISHING";$("fishingAction").className=phase==="fishing"?"red":"green";$("phaseStatus").textContent=phase==="preparing"?"Session started · preparing":phase==="paused"?"Fishing paused":"Fishing in progress";$("end").hidden=phase==="fishing";if(phase!=="fishing"){if($("detailDialog").open)$("detailDialog").close();if($("quickDialog").open)$("quickDialog").close();}
  $("undo").disabled=!active.events.some(e=>["catch","lost","missed","recast"].includes(e.type));
  tick();
 }
