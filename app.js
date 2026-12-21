@@ -1,9 +1,9 @@
-import {model as m} from "./model.js?v=0.2.10";
-import {setup} from "./setup.js?v=0.2.10";
-import {bindRepeat} from "./repeat.js?v=0.2.10";
-import {locationLabel} from "./location.js?v=0.2.10";
-import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.10";
-import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.10";
+import {model as m} from "./model.js?v=0.2.11";
+import {setup} from "./setup.js?v=0.2.11";
+import {bindRepeat} from "./repeat.js?v=0.2.11";
+import {locationLabel} from "./location.js?v=0.2.11";
+import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.11";
+import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.11";
 const $=id=>document.getElementById(id);
 let db,active=null,completed=[],weight=64,busy=false,timeMode=0;
 const status=(message,error=false)=>{$("status").textContent=message;$("status").classList.toggle("error",error);};
