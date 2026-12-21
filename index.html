@@ -3,23 +3,24 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#11191f"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>ProFishingLogger</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=0.2.1">
+<title>ProFishingLogger</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="stylesheet" href="./styles.css?v=0.2.2">
 </head>
 <body><main>
-<header><div><h1>ProFishingLogger</h1><small>Development 0.2.1</small></div><button id="home" class="secondary" type="button">Home</button></header>
+<header><div><h1>ProFishingLogger</h1><small>Development 0.2.2</small></div><button id="headerWeather" class="header-weather" type="button" aria-label="Current venue weather unavailable" disabled hidden><span id="headerWeatherIcon" class="daily-weather-icon" hidden></span><span id="headerWeatherEmpty" aria-hidden="true">—</span><small id="headerWeatherAge" hidden>Cached</small></button></header>
 <p id="status" role="status" aria-live="polite">Opening local storage…</p>
-<section id="landing" hidden><h2 id="planTitle">Ready to go fishing?</h2><small id="planDetail"></small><button id="mainAction" class="blue">PRE-SESSION SETUP</button><button id="editSetup" hidden>Edit setup</button><button id="settingsHome">Weather &amp; prediction settings</button></section>
+<section id="landing" hidden><h2 id="planTitle">Ready to go fishing?</h2><small id="planDetail"></small><button id="mainAction" class="blue">PRE-SESSION SETUP</button><button id="editSetup" hidden>Edit setup</button><button id="settingsHome" disabled>🔒 Weather &amp; prediction settings</button></section>
 <section id="setup" hidden><h2>Pre-Session Setup</h2><form id="startForm">
 <label class="session-date">Session date <input id="sessionDate" type="date" required></label>
 <label>Venue postcode <input id="postcode" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="UK postcode"></label>
 <label>Venue <select id="venueSelect" required></select></label><label id="newVenueLabel" hidden>New venue <input id="venue" maxlength="100"></label>
 <label>Lake <select id="lakeSelect" required></select></label><label id="newLakeLabel" hidden>New lake <input id="lake" maxlength="100"></label>
 <label for="peg">Peg number (optional)</label><div class="peg-control"><button id="pegPrev" type="button" aria-label="Decrease peg">‹</button><input id="peg" type="number" min="0" max="9999" step="1" value="0" aria-label="Peg number, zero means not specified"><button id="pegNext" type="button" aria-label="Increase peg">›</button></div><small>0 = no peg · hold arrows to scroll</small>
+<label id="facingLabel">Peg facing direction (optional)</label><div class="peg-control facing-control" role="group" aria-labelledby="facingLabel"><button id="facingPrev" type="button" aria-label="Previous compass direction">‹</button><output id="facingValue" aria-live="polite"><span id="facingArrow" aria-hidden="true" hidden>↑</span><strong id="facingText">Not set</strong></output><button id="facingNext" type="button" aria-label="Next compass direction">›</button></div><small>Direction you face looking out over the water · hold arrows to scroll</small>
 <button id="weatherButton" type="button" class="blue" hidden>Weather &amp; Temperature<br><small id="weatherStatus"></small></button>
 <div id="prediction" class="panel prediction" hidden><small>PRE-SESSION PREDICTION</small><strong>—%</strong><span>Prediction not yet configured</span></div>
 <button id="gps" type="button">Use current GPS location (optional)</button><small id="gpsStatus">Location optional</small>
 <button class="green" type="submit">SETUP CONFIRMED</button><button id="cancelSetup" type="button">Cancel</button></form></section>
-<dialog id="weatherDialog"><div class="weather-heading"><h2>Weather &amp; Temperature</h2><span id="dailyWeatherIcon" class="daily-weather-icon" hidden></span></div><p id="weatherPeriod"></p><button id="weatherToggle">Show 24-hour forecast</button><div id="gauges" class="gauge-grid"></div><div id="weatherGraphs"></div><p id="weatherProvenance" class="muted"></p><button id="weatherRefresh">Refresh weather</button><button id="weatherSettings">Settings</button><button id="weatherClose">Return to setup</button></dialog>
+<dialog id="weatherDialog"><div class="weather-heading"><h2>Weather &amp; Temperature</h2><span id="dailyWeatherIcon" class="daily-weather-icon" hidden></span></div><p id="weatherPeriod"></p><button id="weatherToggle">Show 24-hour forecast</button><div id="gauges" class="gauge-grid"></div><div id="weatherGraphs"></div><p id="weatherProvenance" class="muted"></p><button id="weatherRefresh">Refresh weather</button><button id="weatherSettings" disabled aria-label="Weather settings temporarily locked">🔒 Settings locked</button><button id="weatherClose">Close weather</button></dialog>
 <dialog id="settingsDialog"><h2>Weather &amp; Temperature Settings</h2><form id="weatherSettingsForm"><label>Forecast model <select id="wxModel"></select></label><label>Data mode <select id="wxMode"><option value="forecast">Forecast</option><option value="actual">Actual</option><option value="combined">Combined</option></select></label><small>Planning always shows historical/forecast data. Actual/combined readings during sessions are not yet connected.</small><div id="thresholdFields"></div><h3>Pre-Session Prediction</h3><p>Not configured. Calculation and percentage thresholds to be agreed.</p><button type="submit" class="green">Save settings</button><button type="button" id="resetWx">Restore defaults</button><button type="button" id="closeSettings">Cancel</button></form></dialog>
 <section id="active" hidden>
 <h2 id="venueTitle"></h2><small id="venueSubtitle"></small>
@@ -46,4 +47,4 @@
 <section id="summary" hidden><h2>Session complete</h2><div id="summaryText" class="panel"></div><p>Saved locally on this device. Complete backup and sharing are planned; do not rely on this development build as your only fishing record.</p><button id="newSession" class="green">Start another session</button></section>
 <section id="history" hidden><h2>Fishing diary</h2><div id="historyList"></div><h2>Venue statistics</h2><div id="statsList"></div><p class="muted">Predictions, photographs and full backups are not yet implemented.</p></section>
 <footer>Independent development build · local test data only</footer>
-</main><script type="module" src="./app.js?v=0.2.1"></script></body></html>
+</main><script type="module" src="./app.js?v=0.2.2"></script></body></html>

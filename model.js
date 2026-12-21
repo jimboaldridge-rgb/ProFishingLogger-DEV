@@ -6,7 +6,7 @@ export const model = (function makeModel(){
   const id=()=>globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
   function start(input,now=Date.now()){
     if(!input.venue?.trim()) throw Error("Enter a venue.");
-    return {schemaVersion:1,id:id(),venue:input.venue.trim(),lake:(input.lake||"").trim(),peg:(input.peg||"").trim(),startedAt:now,endedAt:null,sessionDate:input.sessionDate||null,postcode:input.postcode||"",weather:input.weather||null,phase:input.sessionDate?"preparing":"fishing",fishingIntervals:input.sessionDate?[]:[{start:now,end:null}],location:input.location||null,events:[],initial:{species:"Common carp",bait:"Maggots",method:"Method feeder",water:null},settings:{weights:{...weights}}};
+    return {schemaVersion:1,id:id(),venue:input.venue.trim(),lake:(input.lake||"").trim(),peg:(input.peg||"").trim(),pegFacingDirection:input.pegFacingDirection||null,startedAt:now,endedAt:null,sessionDate:input.sessionDate||null,postcode:input.postcode||"",weather:input.weather||null,phase:input.sessionDate?"preparing":"fishing",fishingIntervals:input.sessionDate?[]:[{start:now,end:null}],location:input.location||null,events:[],initial:{species:"Common carp",bait:"Maggots",method:"Method feeder",water:null},settings:{weights:{...weights}}};
   }
   function context(s){
     return s.events.reduce((c,e)=>e.type==="change"?{...c,...e.patch}:c,{...s.initial});

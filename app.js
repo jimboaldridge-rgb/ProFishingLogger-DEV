@@ -1,5 +1,5 @@
-import {model as m} from "./model.js";
-import {setup} from "./setup.js?v=0.2.1";
+import {model as m} from "./model.js?v=0.2.2";
+import {setup} from "./setup.js?v=0.2.2";
 const $=id=>document.getElementById(id);
 let db,active=null,completed=[],location=null,weight=64,busy=false;
 const status=(message,error=false)=>{$("status").textContent=message;$("status").classList.toggle("error",error);};
@@ -8,7 +8,7 @@ function readAll(){return new Promise((resolve,reject)=>{const r=db.transaction(
 function put(s){return new Promise((resolve,reject)=>{const tx=db.transaction("sessions","readwrite");tx.objectStore("sessions").put(s);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Storage write aborted"));tx.onerror=()=>reject(tx.error||Error("Storage write failed"));});}
 async function run(task){if(busy||!db)return;busy=true;try{await task();}catch(e){status("Not saved: "+e.message,true);}finally{busy=false;}}
 async function save(next,message){await put(next);active=next;render();status(message);}
-function show(which){for(const id of ["landing","setup","active","summary","history"])$(id).hidden=!which.includes(id);}
+function show(which){for(const id of ["landing","setup","active","summary","history"])$(id).hidden=!which.includes(id);setup.setHeader(active||setup.plan,which.includes("landing")||which.includes("active"));}
 const fmtWeight=n=>Math.floor(n/16)+" lb "+n%16+" oz";
 function clock(ms){const sec=Math.floor(ms/1000);return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(x=>String(x).padStart(2,"0")).join(":");}
 function options(el,values){for(const v of values){const o=document.createElement("option");o.value=v;o.textContent=v;el.append(o);}}
@@ -17,7 +17,7 @@ function render(){
  if(!active)return;
  const c=m.context(active),t=m.totals(active);
  $("venueTitle").textContent=active.venue;
- $("venueSubtitle").textContent=[active.lake,active.peg?"Peg "+active.peg:""].filter(Boolean).join(" · ");
+ $("venueSubtitle").textContent=[active.lake,active.peg?"Peg "+active.peg:"",active.pegFacingDirection?"Facing "+active.pegFacingDirection:""].filter(Boolean).join(" · ");
  $("caught").textContent=t.caught;$("lostCount").textContent=t.lost;$("missedCount").textContent=t.missed;
  $("totalWeight").textContent=fmtWeight(t.weightOz);
  $("weightLabel").textContent=t.unknown?"Known weight ("+t.unknown+" unweighed)":t.estimated?"Total weight (includes estimates)":"Total recorded weight";
@@ -45,8 +45,8 @@ function history(){
  if(!completed.length)entry($("historyList"),"No completed sessions yet.");
  for(const v of venues.values())entry($("statsList"),v.name+"\n"+v.sessions+" sessions · "+v.fish+" fish · "+v.hours.toFixed(1)+" hours\n"+(v.hours>0?(v.fish/v.hours).toFixed(2)+" fish/hour":"Catch rate unavailable")+" · Measured best: "+(v.best?fmtWeight(v.best):"—"));
 }
-function goHome(){setup.cancel();if(active){show(["active"]);render();}else{show(["landing","history"]);const p=setup.plan;$("mainAction").textContent=p?"START SESSION":"PRE-SESSION SETUP";$("mainAction").className=p?"green":"blue";$("editSetup").hidden=!p;$("planTitle").textContent=p?p.venue:"Ready to go fishing?";$("planDetail").textContent=p?[p.sessionDate,p.lake,p.peg?"Peg "+p.peg:""].filter(Boolean).join(" · "):"";history();}}
-$("home").onclick=goHome;$("newSession").onclick=goHome;
+function goHome(){setup.cancel();if(active){show(["active"]);render();}else{show(["landing","history"]);const p=setup.plan;$("mainAction").textContent=p?"START SESSION":"PRE-SESSION SETUP";$("mainAction").className=p?"green":"blue";$("editSetup").hidden=!p;$("planTitle").textContent=p?p.venue:"Ready to go fishing?";$("planDetail").textContent=p?[p.sessionDate,p.lake,p.peg?"Peg "+p.peg:"",p.pegFacingDirection?"Facing "+p.pegFacingDirection:""].filter(Boolean).join(" · "):"";history();}}
+$("newSession").onclick=goHome;
 $("gps").onclick=()=>{if(!navigator.geolocation){$("gpsStatus").textContent="GPS unavailable";return;} $("gpsStatus").textContent="Requesting location…";navigator.geolocation.getCurrentPosition(p=>{location={latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy,at:p.timestamp};$("gpsStatus").textContent="Location captured (±"+Math.round(p.coords.accuracy)+" m)";},()=>{$("gpsStatus").textContent="Location unavailable or permission denied";},{enableHighAccuracy:true,timeout:15000,maximumAge:0});};
 function openSetup(){if(active)return;location=setup.plan?.location||null;setup.open();show(["setup"]);}
 $("editSetup").onclick=openSetup;$("cancelSetup").onclick=goHome;
