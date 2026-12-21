@@ -1,5 +1,6 @@
-import {model as m} from "./model.js?v=0.2.2";
-import {setup} from "./setup.js?v=0.2.2";
+import {model as m} from "./model.js?v=0.2.3";
+import {setup} from "./setup.js?v=0.2.3";
+import {bindRepeat} from "./repeat.js?v=0.2.3";
 const $=id=>document.getElementById(id);
 let db,active=null,completed=[],location=null,weight=64,busy=false;
 const status=(message,error=false)=>{$("status").textContent=message;$("status").classList.toggle("error",error);};
@@ -8,7 +9,7 @@ function readAll(){return new Promise((resolve,reject)=>{const r=db.transaction(
 function put(s){return new Promise((resolve,reject)=>{const tx=db.transaction("sessions","readwrite");tx.objectStore("sessions").put(s);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Storage write aborted"));tx.onerror=()=>reject(tx.error||Error("Storage write failed"));});}
 async function run(task){if(busy||!db)return;busy=true;try{await task();}catch(e){status("Not saved: "+e.message,true);}finally{busy=false;}}
 async function save(next,message){await put(next);active=next;render();status(message);}
-function show(which){for(const id of ["landing","setup","active","summary","history"])$(id).hidden=!which.includes(id);setup.setHeader(active||setup.plan,which.includes("landing")||which.includes("active"));}
+function show(which){for(const id of ["landing","setup","active","summary","history"])$(id).hidden=!which.includes(id);const isActive=which.includes("active");setup.setHeader(isActive?active:setup.plan,which.includes("landing")||isActive);}
 const fmtWeight=n=>Math.floor(n/16)+" lb "+n%16+" oz";
 function clock(ms){const sec=Math.floor(ms/1000);return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(x=>String(x).padStart(2,"0")).join(":");}
 function options(el,values){for(const v of values){const o=document.createElement("option");o.value=v;o.textContent=v;el.append(o);}}
@@ -59,10 +60,10 @@ $("detail").onclick=()=>{if(!active)return;$("detailSpecies").value=m.context(ac
 $("cancelDetail").onclick=()=>{$("detailForm").hidden=true;};
 $("detailSpecies").onchange=()=>{weight=active.settings.weights[$("detailSpecies").value]??0;renderWeight();};
 $("weightKind").onchange=renderWeight;
-for(const b of document.querySelectorAll("[data-delta]"))b.onclick=()=>{weight=Math.max(0,weight+Number(b.dataset.delta));renderWeight();};
+for(const b of document.querySelectorAll("[data-delta]"))bindRepeat(b,()=>{weight=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,weight+Number(b.dataset.delta)));renderWeight();});
 $("detailForm").onsubmit=e=>{e.preventDefault();run(async()=>{if(!active)return;await save(m.detailed(active,{species:$("detailSpecies").value,weightOz:weight,weightKind:$("weightKind").value,note:$("catchNote").value}),"Detailed catch saved.");$("detailForm").hidden=true;});};
 function change(patch){return run(async()=>{if(active)await save(m.append(active,"change",{patch}),"Selection saved.");});}
-for(const [key,values] of [["bait",m.baits],["method",m.methods]])for(const [suffix,delta] of [["Prev",-1],["Next",1]])$(key+suffix).onclick=()=>{if(active){const i=values.indexOf(m.context(active)[key]);change({[key]:values[(i+delta+values.length)%values.length]});}};
+for(const [key,values] of [["bait",m.baits],["method",m.methods]])for(const [suffix,delta] of [["Prev",-1],["Next",1]])bindRepeat($(key+suffix),()=>{if(active&&m.phase(active)==="fishing"){const i=values.indexOf(m.context(active)[key]);return change({[key]:values[(i+delta+values.length)%values.length]});}});
 $("quickSpecies").onchange=()=>change({species:$("quickSpecies").value});
 $("undo").onclick=()=>run(async()=>{if(active)await save(m.undo(active),"Last catch/bite/recast action removed.");});
 $("waterForm").onsubmit=e=>{e.preventDefault();run(async()=>{if(!active)return;const v=Number($("waterInput").value);if(!Number.isFinite(v)||v< -5||v>45)throw Error("Invalid water temperature.");await save(m.append(active,"change",{patch:{water:v}}),"Measured water temperature saved.");$("waterInput").value="";});};
