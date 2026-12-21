@@ -22,7 +22,10 @@ export const model = (function makeModel(){
     if(!Object.hasOwn(weights,species))throw Error("Select a species.");
     return append(s,"catch",{species,context:{...context(s),species},weightOz:null,weightKind:"unknown",mode:"quick"},now);
   }
-  function distanceMethod(method){return /bomb|feeder/i.test(method||"");}
+  function poleMethod(method){return /pole/i.test(method||"");}
+  function distanceMethod(method){return !!method&&!poleMethod(method);}
+  function catchClock(ms){const d=new Date(ms),pad=n=>String(n).padStart(2,"0");return [d.getHours(),d.getMinutes(),d.getSeconds()].map(pad).join(":");}
+  function resolveCatchTime(s,value,opened,now=Date.now()){const match=/^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);if(!match)throw Error("Enter a valid catch time.");const [h,m,sec]=[Number(match[1]),Number(match[2]),Number(match[3]||0)];if(h>23||m>59||sec>59)throw Error("Enter a valid catch time.");const clock=[h,m,sec].map(n=>String(n).padStart(2,"0")).join(":");const valid=t=>t<=now&&intervals(s).some(i=>t>=i.start&&t<=(i.end??now));if(clock===catchClock(opened)&&valid(opened))return opened;const candidates=[];for(const i of intervals(s)){const end=Math.min(i.end??now,now);if(end<i.start)continue;const day=new Date(end);day.setHours(12,0,0,0);for(let j=0;j<2;j++){const d=new Date(day);d.setHours(h,m,sec,0);const t=d.getTime();if(catchClock(t)===clock&&t>=i.start&&t<=end)candidates.push(t);day.setDate(day.getDate()-1);}}if(!candidates.length)throw Error("Catch time must be within a recorded fishing period and not in the future.");return candidates.sort((a,b)=>Math.abs(a-opened)-Math.abs(b-opened)||b-a)[0];}
   function detailed(s,d,now=Date.now()){
     if(!Object.hasOwn(weights,d.species)) throw Error("Select a species.");
     if(!["measured","estimated","unknown"].includes(d.weightKind)) throw Error("Select weight type.");
@@ -30,8 +33,8 @@ export const model = (function makeModel(){
     if(w!==null&&(!Number.isSafeInteger(w)||w<1)) throw Error("Enter a positive weight or select not weighed.");
     const method=d.method??context(s).method;if(!methods.includes(method))throw Error("Select a method.");
     const at=d.at??now;if(d.at!=null&&(!Number.isFinite(at)||at>now||!intervals(s).some(i=>at>=i.start&&at<=(i.end??now))))throw Error("Catch time must be within a recorded fishing period and not in the future.");
-    const distance=distanceMethod(method)&&d.distanceMetres!=null?d.distanceMetres:null;if(distance!==null&&(!Number.isFinite(distance)||distance<=0))throw Error("Enter a positive distance in metres.");
-    return append(s,"catch",{species:d.species,context:{...context(s),species:d.species,method},method,distanceMetres:distance,recordedAt:now,weightOz:w,weightKind:d.weightKind,mode:"detailed",note:d.note||"",photo:d.photo||null},at);
+    const distance=distanceMethod(method)?d.distanceMetres??null:null,turns=distanceMethod(method)?d.reelTurns??null:null,sections=poleMethod(method)?d.poleSections??null:null;for(const [value,label,min] of [[distance,"distance in metres",0],[turns,"reel turns",0],[sections,"pole sections",0.1]])if(value!==null&&(!Number.isFinite(value)||value<min))throw Error("Enter valid "+label+".");
+    return append(s,"catch",{species:d.species,context:{...context(s),species:d.species,method},method,distanceMetres:distance,reelTurns:turns,poleSections:sections,recordedAt:now,weightOz:w,weightKind:d.weightKind,mode:"detailed",note:d.note||"",photo:d.photo||null},at);
   }
   function undo(s){
     if(s.endedAt!==null) throw Error("Session is complete.");
@@ -55,5 +58,5 @@ export const model = (function makeModel(){
     return {elapsed:fishingTime(s,now),sessionElapsed:Math.max(0,(s.endedAt??now)-s.startedAt),last:last?Math.max(0,(last.end??now)-(recent.at(-1)??last.start)):0,average:gaps.length?gaps.reduce((x,y)=>x+y,0)/gaps.length:null};
   }
   function end(s,now=Date.now()){const stopped=phase(s)==="fishing"?stopFishing(s,now):s;return {...stopped,phase:"ended",endedAt:Math.max(s.startedAt,now)};}
-  return {weights,baits,methods,distanceMethod,start,context,append,quick,detailed,undo,totals,timing,end,phase,beginFishing,stopFishing,fishingTime};
+  return {weights,baits,methods,distanceMethod,poleMethod,catchClock,resolveCatchTime,start,context,append,quick,detailed,undo,totals,timing,end,phase,beginFishing,stopFishing,fishingTime};
 })();
