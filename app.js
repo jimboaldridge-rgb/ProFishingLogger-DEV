@@ -1,5 +1,5 @@
 import {model as m} from "./model.js";
-import {setup} from "./setup.js";
+import {setup} from "./setup.js?v=0.2.1";
 const $=id=>document.getElementById(id);
 let db,active=null,completed=[],location=null,weight=64,busy=false;
 const status=(message,error=false)=>{$("status").textContent=message;$("status").classList.toggle("error",error);};
