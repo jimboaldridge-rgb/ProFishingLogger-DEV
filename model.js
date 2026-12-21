@@ -1,6 +1,6 @@
 // ProFishingLogger domain model, independent of browser storage.
 export const model = (function makeModel(){
-  const weights={"Common carp":64,"Mirror carp":64,"F1":24,"Bream":32,"Skimmer":8,"Roach":4,"Rudd":4,"Tench":48,"Perch":8,"Other":null};
+  const weights={"Silverfish":null,"Common carp":64,"Mirror carp":64,"F1":24,"Bream":32,"Skimmer":8,"Roach":4,"Rudd":4,"Tench":48,"Perch":8,"Other":null};
   const baits=["Maggots","Pellets","Sweetcorn","Worm","Bread","Wafter","Other"];
   const methods=["Method feeder","Pole","Waggler","Bomb","Ledger","Other"];
   const id=()=>globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
@@ -18,16 +18,16 @@ export const model = (function makeModel(){
     const e={id:id(),type,at:now,context:{...c},weather:null,...data};
     return {...s,events:[...s.events,e]};
   }
-  function quick(s,now=Date.now()){
-    const c=context(s),w=s.settings.weights[c.species]??null;
-    return append(s,"catch",{species:c.species,weightOz:w,weightKind:w===null?"unknown":"estimated",mode:"quick"},now);
+  function quick(s,now=Date.now(),species="Silverfish"){
+    if(!Object.hasOwn(weights,species))throw Error("Select a species.");
+    return append(s,"catch",{species,context:{...context(s),species},weightOz:null,weightKind:"unknown",mode:"quick"},now);
   }
   function detailed(s,d,now=Date.now()){
     if(!Object.hasOwn(weights,d.species)) throw Error("Select a species.");
     if(!["measured","estimated","unknown"].includes(d.weightKind)) throw Error("Select weight type.");
     const w=d.weightKind==="unknown"?null:d.weightOz;
     if(w!==null&&(!Number.isSafeInteger(w)||w<1)) throw Error("Enter a positive weight or select not weighed.");
-    return append(s,"catch",{species:d.species,weightOz:w,weightKind:d.weightKind,mode:"detailed",note:d.note||"",photo:d.photo||null},now);
+    return append(s,"catch",{species:d.species,context:{...context(s),species:d.species},weightOz:w,weightKind:d.weightKind,mode:"detailed",note:d.note||"",photo:d.photo||null},now);
   }
   function undo(s){
     if(s.endedAt!==null) throw Error("Session is complete.");
@@ -38,7 +38,7 @@ export const model = (function makeModel(){
   function totals(s){
     const fish=s.events.filter(e=>e.type==="catch");
     const count=t=>s.events.filter(e=>e.type===t).length;
-    return {caught:fish.length,lost:count("lost"),missed:count("missed"),weightOz:fish.reduce((n,e)=>n+(e.weightOz??0),0),estimated:fish.filter(e=>e.weightKind==="estimated").length,unknown:fish.filter(e=>e.weightOz===null).length,best:fish.filter(e=>e.weightKind==="measured").reduce((n,e)=>Math.max(n,e.weightOz),0)};
+    return {caught:fish.length,lost:count("lost"),missed:count("missed"),recast:count("recast"),weightOz:fish.reduce((n,e)=>n+(e.weightOz??0),0),estimated:fish.filter(e=>e.weightKind==="estimated").length,unknown:fish.filter(e=>e.weightOz===null).length,best:fish.filter(e=>e.weightKind==="measured").reduce((n,e)=>Math.max(n,e.weightOz),0)};
   }
   function phase(s){return s.endedAt!==null?"ended":s.phase||"fishing";}
   function intervals(s){return s.fishingIntervals||[{start:s.startedAt,end:s.endedAt}];}

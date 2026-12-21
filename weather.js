@@ -1,5 +1,5 @@
 // Adapted from ProMatchClicker feature/v0.2.5 (48572e7): 72h EMA, 24h warmup and colour thresholds.
-import {coordinates,postcodeLocation,locationKey} from "./location.js?v=0.2.4";
+import {coordinates,postcodeLocation,locationKey} from "./location.js?v=0.2.5";
 export const MODELS={ukmo_seamless:"UKMO",ecmwf_ifs025:"ECMWF IFS 0.25°",icon_seamless:"ICON",gfs_seamless:"GFS"};
 export const DEFAULTS={model:"ukmo_seamless",mode:"forecast",ffiCold:7,ffiWarm:10,ffiLow:7,ffiHigh:30,fdiLow:1000,fdiMidLow:1010,fdiMidHigh:1020,fdiHigh:1030,airMin:-10,airMax:40};
 export const FIELDS=[["ffiCold","Difficult water threshold",0,35,.5],["ffiWarm","Warmer water threshold",0,35,.5],["ffiLow","Low water caution",0,35,.5],["ffiHigh","High water caution",0,35,.5],["fdiLow","Low pressure caution",925.6,1053.6,.1],["fdiMidLow","Pressure transition low",925.6,1053.6,.1],["fdiMidHigh","Pressure transition high",925.6,1053.6,.1],["fdiHigh","High pressure caution",925.6,1053.6,.1],["airMin","Air gauge minimum",-50,50,1],["airMax","Air gauge maximum",-50,60,1]];
@@ -11,6 +11,12 @@ export const today=()=>dayAt(Date.now());
 export function shift(d,n){const x=new Date(d+"T12:00:00Z");if(!Number.isFinite(+x))throw Error("Invalid date");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10);}
 export function periods(d){return {historyStart:shift(d,-5),historyEnd:shift(d,-1),day:d,seedStart:shift(d,-19)};}
 export function rowsFor(rows,d,forecast){const p=periods(d);return rows.filter(r=>forecast?r.day===d:r.day>=p.historyStart&&r.day<=p.historyEnd);}
+export function weatherReading(rows,dayView){
+ const sorted=[...rows].filter(r=>Number.isFinite(r.at)).sort((a,b)=>a.at-b.at),first=sorted[0]||{},last=sorted.at(-1)||{},reading=dayView?first:last;
+ const label=dayView?"Start of forecast":"End of period";
+ const date=Number.isFinite(reading.at)?new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(reading.at)).replace(",",""):"No reading available";
+ return {first,last,reading,label:label+" — "+date};
+}
 export function estimateRows(rows){let v=null,n=0,last=null;return [...rows].sort((a,b)=>a.at-b.at).map(r=>{if(last!==null&&r.at!==last+3600000){v=null;n=0;}if(!Number.isFinite(r.air)){v=null;n=0;}else{v=v===null?r.air:v+(r.air-v)*(1-Math.exp(-1/72));n++;}last=r.at;return {...r,water:n>=24?Math.round(v*10)/10:null};});}
 export function colours(p,pressure,water){return {pressure:!Number.isFinite(pressure)?"#9ca3af":pressure<p.fdiLow||pressure>p.fdiHigh?"#ef4444":pressure>=p.fdiMidLow&&pressure<p.fdiMidHigh?"#f59e0b":"#4ade80",water:!Number.isFinite(water)?"#9ca3af":water<p.ffiLow||water>p.ffiHigh||water<p.ffiCold?"#ef4444":water<p.ffiWarm?"#f59e0b":"#4ade80"};}
 async function json(url,signal){const response=await fetch(url,{signal,cache:"no-store"});if(!response.ok)throw Error("HTTP "+response.status);return response.json();}
