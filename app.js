@@ -1,10 +1,10 @@
-import {bindLakeMap} from "./lake-map.js?v=0.2.26";
-import {model as m} from "./model.js?v=0.2.26";
-import {setup} from "./setup.js?v=0.2.26";
-import {bindRepeat} from "./repeat.js?v=0.2.26";
-import {locationLabel} from "./location.js?v=0.2.26";
-import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.26";
-import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.26";
+import {bindLakeMap} from "./lake-map.js?v=0.2.27";
+import {model as m} from "./model.js?v=0.2.27";
+import {setup} from "./setup.js?v=0.2.27";
+import {bindRepeat} from "./repeat.js?v=0.2.27";
+import {locationLabel} from "./location.js?v=0.2.27";
+import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.27";
+import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.27";
 const $=id=>document.getElementById(id);
 let db,active=null,completed=[],weight=64,busy=false,timeMode=0;
 const displayDefaults={count:5,warning:true,mode:0,awake:false},displayKey="ProFishingLogger:"+location.pathname.split("/")[1]+":display";let displayPrefs={...displayDefaults};try{const p=JSON.parse(localStorage.getItem(displayKey)||"null");if(p){displayPrefs={count:Number.isInteger(p.count)&&p.count>=2&&p.count<=100?p.count:5,warning:p.warning!==false,mode:[0,1,2,3].includes(p.mode)?p.mode:0,awake:p.awake===true};}}catch{}timeMode=displayPrefs.mode;
@@ -51,7 +51,7 @@ function render(){
 }
 function tick(){if(!active)return;const now=Date.now(),t=m.timing(active,now,displayPrefs.count),display=timeDisplay(t,timeMode,now);$("timeMode").textContent=display.label;$("timeValue").textContent=display.value;$("timeDots").textContent=[0,1,2,3].map(i=>i===timeMode?"●":"○").join(" ");$("timeDisplay").setAttribute("aria-label",display.label.toLowerCase()+"; tap to change display");$("lastAction").textContent=clock(t.last);$("average").textContent=t.average===null?"—":clock(t.average);$("lastAction").classList.toggle("overdue",displayPrefs.warning&&t.average!==null&&t.last>=t.average);$("timeValue").classList.toggle("overdue",timeMode===3&&displayPrefs.warning&&t.average!==null&&t.last>=t.average);syncWake();}
 $("timeDisplay").onclick=()=>{timeMode=nextTimeMode(timeMode);tick();};
-$("appSettings").onclick=()=>{if(!$("appSettingsDialog").open)$("appSettingsDialog").showModal();};
+$("appSettings").onclick=()=>{$("baitMethodSettings").disabled=!!active&&active.endedAt===null;if(!$("appSettingsDialog").open)$("appSettingsDialog").showModal();};
 $("closeAppSettings").onclick=()=>$("appSettingsDialog").close();
 function paintDisplay(p){$("biteCount").value=p.count;$("biteWarning").checked=p.warning;$("defaultTimer").value=String(p.mode);$("keepAwake").checked=p.awake;$("wakeStatus").textContent=navigator.wakeLock?"Screen wake lock depends on browser and battery conditions.":"Screen wake lock not supported on this device.";}
 $("displaySettings").onclick=()=>{paintDisplay(displayPrefs);$("displayDialog").showModal();};$("displayCancel").onclick=()=>$("displayDialog").close();$("displayDefaults").onclick=()=>paintDisplay(displayDefaults);for(const [id,delta] of [["biteMinus",-1],["bitePlus",1]])bindRepeat($(id),()=>{$("biteCount").value=Math.max(2,Math.min(100,(Number($("biteCount").value)||5)+delta));});$("displayForm").onsubmit=e=>{e.preventDefault();const count=Number($("biteCount").value);if(!Number.isInteger(count)||count<2||count>100)return;const next={count,warning:$("biteWarning").checked,mode:Number($("defaultTimer").value),awake:$("keepAwake").checked};try{localStorage.setItem(displayKey,JSON.stringify(next));}catch(e){$("wakeStatus").textContent="Settings not saved: "+e.message;return;}displayPrefs=next;timeMode=next.mode;tick();syncWake();$("displayDialog").close();};
@@ -109,7 +109,7 @@ $("detailDialog").addEventListener("cancel",e=>{if(busy)e.preventDefault();});
 $("detailDialog").addEventListener("close",()=>{if(!$("detailDialog").open)clearPhoto();});
 $("detailForm").onsubmit=async e=>{e.preventDefault();if(!canCatch()||photoPending)return;$("detailError").textContent="";$("saveDetail").disabled=true;$("cancelDetail").disabled=true;await run(async()=>{await save(m.detailed(active,{species:detailSpecies,weightOz:weight,weightKind:detailWeightKind,note:$("catchNote").value,photo,at:detailOpenedAt,method:detailMethod,distanceMetres:measureValue("catchDistance"),reelTurns:measureValue("catchTurns"),poleSections:measureValue("catchSections")}),"Detailed catch saved.");$("detailDialog").close();},err=>{$("detailError").textContent="Not saved: "+err.message;});photoButtons();};
 function change(patch){return run(async()=>{if(active)await save(m.append(active,"change",{patch}),"Selection saved.");});}
-for(const [key,values] of [["bait",m.baits],["method",m.methods]])for(const [suffix,delta] of [["Prev",-1],["Next",1]])bindRepeat($(key+suffix),()=>{if(active&&m.phase(active)==="fishing"){const i=values.indexOf(m.context(active)[key]);return change({[key]:values[(i+delta+values.length)%values.length]});}});
+for(const [key,values] of [["bait",m.baits],["method",m.methods]])for(const [suffix,delta] of [["Prev",-1],["Next",1]])bindRepeat($(key+suffix),()=>{if(active&&m.phase(active)==="fishing"){const i=values.indexOf(m.context(active)[key]);return change({[key]:values[i<0?(delta>0?0:values.length-1):(i+delta+values.length)%values.length]});}});
 
 $("undo").onclick=()=>run(async()=>{if(active&&m.phase(active)==="fishing")await save(m.undo(active),"Last catch/bite/recast action removed.");});
 $("waterForm").onsubmit=e=>{e.preventDefault();run(async()=>{if(!active)return;const v=Number($("waterInput").value);if(!Number.isFinite(v)||v< -5||v>45)throw Error("Invalid water temperature.");await save(m.append(active,"change",{patch:{water:v}}),"Measured water temperature saved.");$("waterInput").value="";});};
@@ -118,3 +118,18 @@ $("end").onclick=()=>{if(!active||!confirm("End and save this fishing session?")
 async function init(){try{db=await openDB();db.onversionchange=()=>{db.close();db=null;status("Storage changed. Reload the app.",true);};const all=await readAll();completed=all.filter(s=>s.endedAt!==null);const open=all.filter(s=>s.endedAt===null);if(open.length>1){db.close();db=null;throw Error("Multiple active sessions detected. Recovery needed before further recording.");}active=open[0]||null;goHome();status(active?"Previous session recovered.":"Ready. Data stays on this device.");}catch(e){status("Cannot open local storage: "+e.message,true);}}
 init();setInterval(tick,1000);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).catch(e=>console.warn("Offline cache unavailable",e));
+// Local choice lists; mutate arrays in place so existing arrow bindings stay current.
+const choiceDefaults={methods:[...m.methods],baits:[...m.baits]},choiceKey="ProFishingLogger:"+location.pathname.split("/")[1]+":choiceLists";
+function validChoices(a){return Array.isArray(a)&&a.length>=1&&a.length<=100&&a.every(v=>typeof v==="string"&&v===v.trim()&&v.length>=1&&v.length<=60)&&new Set(a.map(v=>v.toLowerCase())).size===a.length;}
+function applyChoices(v){if(!validChoices(v.methods)||!validChoices(v.baits))throw Error("Each list needs 1–100 unique names, up to 60 characters.");for(const k of ["methods","baits"])m[k].splice(0,m[k].length,...v[k]);}
+try{const saved=JSON.parse(localStorage.getItem(choiceKey)||"null");if(saved)applyChoices(saved);}catch(e){/* retain defaults */}
+let choiceDraft=null;
+function choiceLocked(){return !!active&&active.endedAt===null;}
+function choiceError(s){$("baitMethodError").textContent=s;}
+function editChoice(k,i){if(choiceLocked())return;const a=choiceDraft[k],v=window.prompt(i===null?"Enter new name":"Rename item",i===null?"":a[i]);if(v===null)return;const next=[...a];if(i===null)next.push(v.trim());else next[i]=v.trim();if(!validChoices(next)){choiceError("Enter a unique non-empty name (maximum 60 characters; 100 items per list).");return;}choiceDraft[k]=next;paintChoiceLists();}
+function paintChoiceLists(){choiceError("");for(const [k,id] of [["methods","methodList"],["baits","baitList"]]){const a=choiceDraft[k];$(id).replaceChildren(...a.map((name,i)=>{const row=document.createElement("div");row.className="choice-list-row";const label=document.createElement("span");label.textContent=name;const edit=document.createElement("button");edit.type="button";edit.textContent="Rename";edit.onclick=()=>editChoice(k,i);const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";remove.className="red";remove.disabled=a.length===1;remove.onclick=()=>{if(choiceLocked()||a.length<=1)return;if(window.confirm("Remove "+name+" from future selections? Historical records are retained.")){a.splice(i,1);paintChoiceLists();}};row.append(label,edit,remove);return row;}));}}
+$("baitMethodSettings").onclick=()=>{if(choiceLocked())return;choiceDraft={methods:[...m.methods],baits:[...m.baits]};paintChoiceLists();$("baitMethodDialog").showModal();};
+$("addMethod").onclick=()=>editChoice("methods",null);$("addBait").onclick=()=>editChoice("baits",null);
+$("defaultBaitMethod").onclick=()=>{if(!choiceLocked()&&window.confirm("Restore both default lists?")){choiceDraft={methods:[...choiceDefaults.methods],baits:[...choiceDefaults.baits]};paintChoiceLists();}};
+$("closeBaitMethod").onclick=()=>$("baitMethodDialog").close();
+$("saveBaitMethod").onclick=()=>{if(choiceLocked()){choiceError("End the active session first.");return;}try{if(!validChoices(choiceDraft.methods)||!validChoices(choiceDraft.baits))throw Error("Invalid lists.");localStorage.setItem(choiceKey,JSON.stringify(choiceDraft));applyChoices(choiceDraft);$("baitMethodDialog").close();}catch(e){choiceError("Not saved: "+e.message);}};

@@ -6,7 +6,7 @@ export const model = (function makeModel(){
   const id=()=>globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
   function start(input,now=Date.now()){
     if(!input.venue?.trim()) throw Error("Enter a venue.");
-    return {schemaVersion:1,id:id(),venue:input.venue.trim(),lake:(input.lake||"").trim(),peg:(input.peg||"").trim(),pegFacingDirection:input.pegFacingDirection||null,clarity:Number.isInteger(input.clarity)&&input.clarity>=1&&input.clarity<=10?input.clarity:null,startedAt:now,endedAt:null,sessionDate:input.sessionDate||null,postcode:input.postcode||"",weather:input.weather||null,phase:input.sessionDate?"preparing":"fishing",fishingIntervals:input.sessionDate?[]:[{start:now,end:null}],location:input.location||null,events:[],initial:{species:"Common carp",bait:"Maggots",method:"Method feeder",water:null},settings:{weights:{...weights}}};
+    return {schemaVersion:1,id:id(),venue:input.venue.trim(),lake:(input.lake||"").trim(),peg:(input.peg||"").trim(),pegFacingDirection:input.pegFacingDirection||null,clarity:Number.isInteger(input.clarity)&&input.clarity>=1&&input.clarity<=10?input.clarity:null,startedAt:now,endedAt:null,sessionDate:input.sessionDate||null,postcode:input.postcode||"",weather:input.weather||null,phase:input.sessionDate?"preparing":"fishing",fishingIntervals:input.sessionDate?[]:[{start:now,end:null}],location:input.location||null,events:[],initial:{species:"Common carp",bait:baits.includes("Maggots")?"Maggots":baits[0],method:methods.includes("Method feeder")?"Method feeder":methods[0],water:null},settings:{weights:{...weights}}};
   }
   function context(s){
     return s.events.reduce((c,e)=>e.type==="change"?{...c,...e.patch}:c,{...s.initial});
@@ -31,7 +31,7 @@ export const model = (function makeModel(){
     if(!["measured","estimated","unknown"].includes(d.weightKind)) throw Error("Select weight type.");
     const w=d.weightKind==="unknown"?null:d.weightOz;
     if(w!==null&&(!Number.isSafeInteger(w)||w<1)) throw Error("Enter a positive weight or select not weighed.");
-    const method=d.method??context(s).method;if(!methods.includes(method))throw Error("Select a method.");
+    const method=d.method??context(s).method;if(!methods.includes(method)&&method!==context(s).method)throw Error("Select a method.");
     const at=d.at??now;if(d.at!=null&&(!Number.isFinite(at)||at>now||!intervals(s).some(i=>at>=i.start&&at<=(i.end??now))))throw Error("Catch time must be within a recorded fishing period and not in the future.");
     const distance=distanceMethod(method)?d.distanceMetres??null:null,turns=distanceMethod(method)?d.reelTurns??null:null,sections=poleMethod(method)?d.poleSections??null:null;for(const [value,label,min] of [[distance,"distance in metres",0],[turns,"reel turns",0],[sections,"pole sections",0.1]])if(value!==null&&(!Number.isFinite(value)||value<min))throw Error("Enter valid "+label+".");
     return append(s,"catch",{species:d.species,context:{...context(s),species:d.species,method},method,distanceMetres:distance,reelTurns:turns,poleSections:sections,recordedAt:now,weightOz:w,weightKind:d.weightKind,mode:"detailed",note:d.note||"",photo:d.photo||null},at);
