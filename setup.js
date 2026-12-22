@@ -1,8 +1,8 @@
-import {MODELS,DEFAULTS,FIELDS,validSettings,postcode,validPostcode,today,periods,rowsFor,weatherReading,currentGaugeReading,colours,download,resolvePostcode} from "./weather.js?v=0.2.21";
-import {graph,chartWindow,dailySummary,renderDailyIcon,currentSummary} from "./charts.js?v=0.2.21";
-import {DIRECTIONS,directionName,stepDirection,validDirection,recallDirection,saveDirection,compassDirection,compassHeading} from "./directions.js?v=0.2.21";
-import {bindRepeat} from "./repeat.js?v=0.2.21";
-import {coordinates,postcodeLocation,locationKey,sessionLocation} from "./location.js?v=0.2.21";
+import {MODELS,DEFAULTS,FIELDS,validSettings,postcode,validPostcode,today,periods,rowsFor,weatherReading,currentGaugeReading,colours,download,resolvePostcode} from "./weather.js?v=0.2.22";
+import {graph,chartWindow,dailySummary,renderDailyIcon,currentSummary} from "./charts.js?v=0.2.22";
+import {DIRECTIONS,directionName,stepDirection,validDirection,recallDirection,saveDirection,compassDirection,compassHeading} from "./directions.js?v=0.2.22";
+import {bindRepeat} from "./repeat.js?v=0.2.22";
+import {coordinates,postcodeLocation,locationKey,sessionLocation} from "./location.js?v=0.2.22";
 const $=id=>document.getElementById(id),key="ProFishingLogger-v02-"+(location.pathname.includes("ProFishingLogger-DEV")?"DEV":"local")+"-";
 function load(k,fallback){try{return JSON.parse(localStorage.getItem(key+k))??fallback;}catch{return fallback;}}
 function store(k,v){localStorage.setItem(key+k,JSON.stringify(v));}
@@ -51,7 +51,7 @@ const md=$("pegMappingDialog"),mv=$("mappingVenue"),ml=$("mappingLake"),mc=$("ma
 function mappingRecord(){return catalog.find(v=>v.name===mv.value)?.pegDirections?.find(p=>p.lake===ml.value&&p.peg===String(mappingPeg));}
 function cancelMappingHold(){clearTimeout(mappingHold);mappingHold=null;mc.classList.remove("holding");}
 function paintMappingGPS(){const p=mappingRecord(),g=mappingLiveGPS||p?.gps;const valid=coordinates(g);$("mappingGPS").textContent=valid?(mappingLiveGPS?"Live GPS: ":"Saved GPS: ")+g.latitude.toFixed(6)+", "+g.longitude.toFixed(6)+(Number.isFinite(g.accuracy)?" · ±"+Math.round(g.accuracy)+" m":""):"GPS not recorded";if(mappingGPSError)$("mappingGPS").textContent+=" · "+mappingGPSError;else if(mappingWatch!==null&&!mappingLiveGPS)$("mappingGPS").textContent+=" · obtaining GPS…";$("mappingEnable").classList.toggle("green",!!mappingLiveGPS&&mappingHeading!==null&&Date.now()-mappingAt<=3000&&Date.now()-mappingLiveGPS.at<=15000);}
-function paintMapping(){cancelMappingHold();$("mappingPeg").textContent=String(mappingPeg);const p=mappingRecord();paintMappingGPS();$("mappingSaved").textContent=p?"Saved: "+p.direction+(Number.isFinite(p.degrees)?" · "+p.degrees+"°":""):"No direction saved for this peg";mc.disabled=mappingPending||!mv.value||!ml.value||mappingHeading===null||Date.now()-mappingAt>3000;}
+function paintMapping(){cancelMappingHold();$("mappingExport").disabled=!mv.value||mappingPending;$("mappingExportStatus").textContent="";$("mappingPeg").textContent=String(mappingPeg);const p=mappingRecord();paintMappingGPS();$("mappingSaved").textContent=p?"Saved: "+p.direction+(Number.isFinite(p.degrees)?" · "+p.degrees+"°":""):"No direction saved for this peg";mc.disabled=mappingPending||!mv.value||!ml.value||mappingHeading===null||Date.now()-mappingAt>3000;}
 function mappingLakes(){const v=catalog.find(v=>v.name===mv.value);ml.replaceChildren(...(v?.lakes||[]).map(l=>opt(l,l)));paintMapping();}
 function orientation(e){if(!md.open)return;const h=compassHeading(e);if(h===null)return;mappingHeading=h;mappingAt=Date.now();paintMappingGPS();$("mappingHeading").textContent=compassDirection(h)+" · "+Math.round(h)%360+"°";$("mappingNeedle").style.transform="rotate("+(-h)+"deg)";mc.disabled=mappingPending||!mv.value||!ml.value;if(!mappingPending&&!mappingGPSMessage)$("mappingStatus").textContent="Point the top of the phone towards the water, then hold the compass to save.";}
 function stopMapping(){if(mappingWatch!==null){navigator.geolocation?.clearWatch(mappingWatch);mappingWatch=null;}mappingLiveGPS=null;mappingGPSError="";$("mappingEnable").classList.remove("green");mappingGeneration++;mappingGPSMessage="";cancelMappingHold();window.removeEventListener("deviceorientation",orientation);window.removeEventListener("deviceorientationabsolute",orientation);mappingListening=false;mappingHeading=null;mappingAt=0;}
@@ -70,3 +70,14 @@ $("mappingReset").onclick=()=>{if(mappingPending)return;cancelMappingHold();$("m
 $("mappingResetCancel").onclick=()=>resetDialog.close();
 resetDialog.addEventListener("close",()=>{$("mappingResetPin").value="";});
 $("mappingResetForm").onsubmit=e=>{e.preventDefault();if($("mappingResetPin").value!=="0000"){$("mappingResetError").textContent="Incorrect PIN.";return;}if(mappingPending){$("mappingResetError").textContent="Wait until the current mapping finishes.";return;}if(!window.confirm("Permanently delete ALL saved venue and peg compass and GPS mappings?"))return;try{const next=clearPegMappings(catalog);if(plan){const p={...plan,pegFacingDirection:null};store("plan",p);plan=p;}store("venues",next);catalog=next;stopMapping();facing="";syncFacing(true);renderFacing();paintMapping();$("mappingHeading").textContent="—°";$("mappingNeedle").style.transform="";mappingGPSMessage="All saved peg mappings cleared."; $("mappingStatus").textContent=mappingGPSMessage;resetDialog.close();}catch(e){$("mappingResetError").textContent="Reset could not complete: "+e.message;}};
+
+function mappingCSV(v){
+ const cell=value=>{let s=value==null?"":String(value);if(typeof value==="string"&&/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
+ const number=v=>Number.isFinite(v)?v:"";
+ const dateParts=t=>{if(!Number.isFinite(t))return ["",""];const d=new Date(t);if(!Number.isFinite(d.getTime()))return ["",""];return [d.toLocaleDateString("en-GB",{timeZone:"Europe/London"}),d.toLocaleTimeString("en-GB",{timeZone:"Europe/London",hourCycle:"h23"})];};
+ const rows=[["Venue","Lake","Peg number","Compass direction","Compass degrees","Latitude","Longitude","GPS accuracy (m)","Mapping date (UK)","Mapping time (UK)"]];
+ const entries=(v.pegDirections||[]).slice().sort((a,b)=>String(a.lake).localeCompare(String(b.lake))||Number(a.peg)-Number(b.peg));
+ for(const p of entries){const g=coordinates(p.gps),[date,time]=dateParts(p.mappedAt);rows.push([v.name,p.lake,p.peg,p.direction,number(p.degrees),g?g.latitude:"",g?g.longitude:"",g?number(p.gps.accuracy):"",date,time]);}
+ return "\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n")+"\r\n";
+}
+$("mappingExport").onclick=()=>{const v=catalog.find(v=>v.name===mv.value),status=$("mappingExportStatus");if(!v||mappingPending)return;if(!v.pegDirections?.length){status.textContent="No saved mapping data for this venue.";return;}try{const csv=mappingCSV(v),name=v.name.replace(/[^a-zA-Z0-9_-]+/g,"_").replace(/^_+|_+$/g,"")||"Venue",filename=name+"_Peg_Mapping_"+today()+".csv",blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}status.textContent="CSV download requested: "+v.pegDirections.length+" mapped pegs.";}catch(e){status.textContent="Export failed: "+e.message;}};

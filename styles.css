@@ -53,3 +53,5 @@ img,canvas,svg{max-width:100%}
 #mappingGPS{text-align:center;color:#8ce0ac;font-size:.85rem;margin:8px 0 12px;overflow-wrap:anywhere}
 
 #mappingReset{margin-top:18px}#mappingResetError{color:#ff9e97;font-size:.85rem}#mappingResetError:empty{display:none}
+
+#mappingExport{margin-top:12px}#mappingExportStatus{font-size:.85rem;overflow-wrap:anywhere}#mappingExportStatus:empty{display:none}
