@@ -1,4 +1,4 @@
-import {dayAt,shift} from "./weather.js?v=0.2.29";
+import {dayAt,shift} from "./weather.js?v=0.2.30";
 const H=3600000,ns="http://www.w3.org/2000/svg",finite=Number.isFinite;
 const timeFmt=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const dateFmt=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",day:"2-digit",month:"short"});

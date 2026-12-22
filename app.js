@@ -1,10 +1,10 @@
-import {bindLakeMap} from "./lake-map.js?v=0.2.29";
-import {model as m} from "./model.js?v=0.2.29";
-import {setup} from "./setup.js?v=0.2.29";
-import {bindRepeat} from "./repeat.js?v=0.2.29";
-import {locationLabel} from "./location.js?v=0.2.29";
-import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.29";
-import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.29";
+import {bindLakeMap} from "./lake-map.js?v=0.2.30";
+import {model as m} from "./model.js?v=0.2.30";
+import {setup} from "./setup.js?v=0.2.30";
+import {bindRepeat} from "./repeat.js?v=0.2.30";
+import {locationLabel} from "./location.js?v=0.2.30";
+import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.30";
+import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.30";
 const $=id=>document.getElementById(id);
 let db,active=null,completed=[],weight=64,busy=false,timeMode=0;
 const displayDefaults={count:5,warning:true,mode:0,awake:false},displayKey="ProFishingLogger:"+location.pathname.split("/")[1]+":display";let displayPrefs={...displayDefaults};try{const p=JSON.parse(localStorage.getItem(displayKey)||"null");if(p){displayPrefs={count:Number.isInteger(p.count)&&p.count>=2&&p.count<=100?p.count:5,warning:p.warning!==false,mode:[0,1,2,3].includes(p.mode)?p.mode:0,awake:p.awake===true};}}catch{}timeMode=displayPrefs.mode;
@@ -16,7 +16,7 @@ function readAll(){return new Promise((resolve,reject)=>{const r=db.transaction(
 function put(s){return new Promise((resolve,reject)=>{const tx=db.transaction("sessions","readwrite");tx.objectStore("sessions").put(s);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error("Storage write aborted"));tx.onerror=()=>reject(tx.error||Error("Storage write failed"));});}
 async function run(task,onError){if(busy||!db)return;busy=true;try{await task();}catch(e){status("Not saved: "+e.message,true);onError?.(e);}finally{busy=false;}}
 async function save(next,message){await put(next);active=next;render();status(message);}
-function show(which){for(const id of ["landing","setup","active","summary","history"])$(id).hidden=!which.includes(id);const isActive=which.includes("active");$("appHeader").hidden=!which.includes("landing");const weatherButton=$("headerWeather"),weatherParent=isActive?$("timerRow"):$("appHeader");if(weatherButton.parentElement!==weatherParent)weatherParent.appendChild(weatherButton);document.querySelector("main").classList.toggle("is-fishing",isActive&&!!active&&m.phase(active)==="fishing");setup.setHeader(isActive?active:setup.plan,which.includes("landing")||isActive);}
+function show(which){for(const id of ["landing","setup","active","summary","history"])$(id).hidden=!which.includes(id);const isActive=which.includes("active");$("lakeMapButton").hidden=!isActive;$("appHeader").hidden=!which.includes("landing");const weatherButton=$("headerWeather"),weatherParent=isActive?$("timerRow"):$("appHeader");if(weatherButton.parentElement!==weatherParent)weatherParent.appendChild(weatherButton);document.querySelector("main").classList.toggle("is-fishing",isActive&&!!active&&m.phase(active)==="fishing");setup.setHeader(isActive?active:setup.plan,which.includes("landing")||isActive);}
 const fmtWeight=n=>Math.floor(n/16)+" lb "+n%16+" oz";
 
 let detailOpenedAt=0,detailDistances={},detailSpecies="",detailMethod="",detailWeightKind="estimated";
