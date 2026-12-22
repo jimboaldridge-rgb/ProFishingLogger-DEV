@@ -1,5 +1,5 @@
 // Adapted from ProMatchClicker feature/v0.2.5 (48572e7): 72h EMA, 24h warmup and colour thresholds.
-import {coordinates,postcodeLocation,locationKey} from "./location.js?v=0.2.22";
+import {coordinates,postcodeLocation,locationKey} from "./location.js?v=0.2.23";
 export const MODELS={ukmo_seamless:"UKMO",ecmwf_ifs025:"ECMWF IFS 0.25°",icon_seamless:"ICON",gfs_seamless:"GFS"};
 export const DEFAULTS={model:"ukmo_seamless",mode:"forecast",ffiCold:7,ffiWarm:10,ffiLow:7,ffiHigh:30,fdiLow:1000,fdiMidLow:1010,fdiMidHigh:1020,fdiHigh:1030,airMin:-10,airMax:40};
 export const FIELDS=[["ffiCold","Difficult water threshold",0,35,.5],["ffiWarm","Warmer water threshold",0,35,.5],["ffiLow","Low water caution",0,35,.5],["ffiHigh","High water caution",0,35,.5],["fdiLow","Low pressure caution",925.6,1053.6,.1],["fdiMidLow","Pressure transition low",925.6,1053.6,.1],["fdiMidHigh","Pressure transition high",925.6,1053.6,.1],["fdiHigh","High pressure caution",925.6,1053.6,.1],["airMin","Air gauge minimum",-50,50,1],["airMax","Air gauge maximum",-50,60,1]];
@@ -21,18 +21,20 @@ export function estimateRows(rows){let v=null,n=0,last=null;return [...rows].sor
 export function colours(p,pressure,water){return {pressure:!Number.isFinite(pressure)?"#9ca3af":pressure<p.fdiLow||pressure>p.fdiHigh?"#ef4444":pressure>=p.fdiMidLow&&pressure<p.fdiMidHigh?"#f59e0b":"#4ade80",water:!Number.isFinite(water)?"#9ca3af":water<p.ffiLow||water>p.ffiHigh||water<p.ffiCold?"#ef4444":water<p.ffiWarm?"#f59e0b":"#4ade80"};}
 async function json(url,signal){const response=await fetch(url,{signal,cache:"no-store"});if(!response.ok)throw Error("HTTP "+response.status);return response.json();}
 export async function resolvePostcode(p,signal){const geo=await json("https://api.postcodes.io/postcodes/"+encodeURIComponent(postcode(p)),signal),loc=postcodeLocation(geo.result,postcode(p));if(!loc)throw Error("Postcode not found");return loc;}
-export async function download(p,date,model,signal,location=null){
+export async function download(p,date,model,signal,location=null,rolling=false){
  const loc=coordinates(location)?location:await resolvePostcode(p,signal),{latitude:lat,longitude:lon}=coordinates(loc);
  const bounds=periods(date),now=today(),archiveEnd=shift(now,-6),start=bounds.seedStart,errors=[],all=new Map();
  const get=async(kind,a,b,id,extended=true)=>{if(a>b)return;const q=new URLSearchParams({latitude:String(lat),longitude:String(lon),hourly:"temperature_2m,pressure_msl,wind_speed_10m,wind_direction_10m",wind_speed_unit:"mph",timezone:"Europe/London",timeformat:"unixtime",start_date:a,end_date:b});if(kind==="forecast"){q.set("models",id);if(extended)q.set("hourly",q.get("hourly")+",precipitation_probability,precipitation,rain,showers,weather_code,cloud_cover,is_day");}
  try{const data=await json("https://"+(kind==="archive"?"archive-api.open-meteo.com/v1/archive":"api.open-meteo.com/v1/forecast")+"?"+q,signal),h=data.hourly;if(!Array.isArray(h?.time))throw Error("Missing hourly weather");const val=(k,i)=>Number.isFinite(h[k]?.[i])?h[k][i]:null;h.time.forEach((t,i)=>{const at=t*1000,row={at,day:dayAt(at),air:val("temperature_2m",i),pressure:val("pressure_msl",i),wind:val("wind_speed_10m",i),direction:val("wind_direction_10m",i),rainProbability:val("precipitation_probability",i),precipitation:val("precipitation",i),rain:val("rain",i),showers:val("showers",i),weatherCode:val("weather_code",i),cloud:val("cloud_cover",i),isDay:val("is_day",i),source:kind==="archive"?"historical reanalysis":at<Date.now()?"recent model history":"forecast",model:id};const old=all.get(at);if(!old)all.set(at,row);else{const merged={...old};let changed=false;for(const k of ["air","pressure","wind","direction","rainProbability","precipitation","rain","showers","weatherCode","cloud","isDay"])if(!Number.isFinite(merged[k])&&Number.isFinite(row[k])){merged[k]=row[k];changed=true;}if(changed){merged.source=old.source+" + "+row.source;merged.model=old.model+" + "+row.model;all.set(at,merged);}}});}catch(e){if(signal?.aborted)throw e;if(kind==="forecast"&&extended){errors.push(kind+" "+id+" extended variables unavailable: "+e.message);return get(kind,a,b,id,false);}errors.push(kind+" "+id+": "+e.message);}};
  await get("archive",start,date<archiveEnd?date:archiveEnd,"archive");
- const recent=start>shift(archiveEnd,1)?start:shift(archiveEnd,1),end=date<shift(now,15)?date:shift(now,15);
+ const recent=start>shift(archiveEnd,1)?start:shift(archiveEnd,1),requestedEnd=rolling?shift(date,1):date,end=requestedEnd<shift(now,15)?requestedEnd:shift(now,15);
  await get("forecast",recent,end,model);
  if(recent<=end)await get("forecast",recent,end,"best_match");
- const rows=estimateRows([...all.values()]).filter(r=>r.day>=bounds.historyStart&&r.day<=date);
+ const rows=estimateRows([...all.values()]).filter(r=>r.day>=bounds.historyStart&&r.day<=requestedEnd);
  if(!rows.some(r=>Number.isFinite(r.air)||Number.isFinite(r.pressure)))throw Error("No weather available for selected dates. "+errors.join("; "));
- return {postcode:postcode(p),date,model,lat,lon,locationSource:loc.source==="gps"?"gps":"postcode",locationKey:locationKey(loc),downloadedAt:Date.now(),rows,errors,waterModel:"air-ema-72h-v0.2",prediction:null};
+ return {postcode:postcode(p),date,model,lat,lon,locationSource:loc.source==="gps"?"gps":"postcode",locationKey:locationKey(loc),downloadedAt:Date.now(),rolling,rows,errors,waterModel:"air-ema-72h-v0.2",prediction:null};
 }
 
 export function currentGaugeReading(data,now=Date.now(),online=true,confirmed=false){const rows=(data?.rows||[]).filter(r=>Number.isFinite(r.at)&&r.at<=now).sort((a,b)=>b.at-a.at),reading=rows[0]||{},previous=rows.find(r=>r.at===reading.at-3600000)||{};return {reading,previous,live:!!(online&&confirmed&&Number.isFinite(reading.at)&&now-reading.at<3600000&&now-data.downloadedAt<1800000)};}
+
+export function rollingRows(rows,now=Date.now()){return rows.filter(r=>Number.isFinite(r.at)&&r.at<now+86400000&&r.at+3600000>now).sort((a,b)=>a.at-b.at);}
