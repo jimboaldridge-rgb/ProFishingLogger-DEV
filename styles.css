@@ -63,3 +63,5 @@ img,canvas,svg{max-width:100%}
 .index-guide{padding:8px;border:1px solid #425462;border-radius:8px}.index-guide summary{cursor:pointer;font-weight:600}.index-guide p,.index-guide li{font-size:.85rem;line-height:1.45}.index-guide ul{padding-left:1.3em}
 
 .choice-list-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:5px;padding:5px 0;border-bottom:1px solid #425462}.choice-list-row span{overflow-wrap:anywhere}.choice-list-row button{font-size:.75rem;padding:7px 5px}
+
+.wind-line{display:flex;justify-content:center;align-items:center;gap:10px}.wind-tabs{display:flex;gap:6px}.wind-tabs button{flex:1}.wind-tabs button[aria-pressed=true]{border-color:#69c37d}.wind-score-row{display:grid;grid-template-columns:45px minmax(20px,1fr) 35px 24px 35px;gap:4px;align-items:center;margin:5px 0}.wind-score-row button{padding:6px}.wind-score-row output{text-align:center}.wind-track{height:8px;background:#425462;border-radius:4px;overflow:hidden}.wind-track span{display:block;height:100%}
