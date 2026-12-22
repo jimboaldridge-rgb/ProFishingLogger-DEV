@@ -58,5 +58,19 @@ export const model = (function makeModel(){
     return {elapsed:fishingTime(s,now),sessionElapsed:Math.max(0,(s.endedAt??now)-s.startedAt),last:last?Math.max(0,(last.end??now)-(recent.at(-1)??last.start)):0,average:gaps.length?gaps.reduce((x,y)=>x+y,0)/gaps.length:null};
   }
   function end(s,now=Date.now()){const stopped=phase(s)==="fishing"?stopFishing(s,now):s;return {...stopped,phase:"ended",endedAt:Math.max(s.startedAt,now)};}
-  return {weights,baits,methods,distanceMethod,poleMethod,catchClock,resolveCatchTime,start,context,append,quick,detailed,undo,totals,timing,end,phase,beginFishing,stopFishing,fishingTime};
+  function performance(sessions){
+ const labels=["Best venue","Best peg","Best pressure","Best air temperature","Best estimated water temperature","Best wind direction","Best wind speed","Best weather conditions","Best pressure trend","Best estimated water temperature trend"],groups=Object.fromEntries(labels.map(k=>[k,new Map()]));
+ const add=(label,name,s,hours,fish)=>{if(!name||!(hours>0))return;const g=groups[label],key=name.toLowerCase(),v=g.get(key)||{name,hours:0,fish:0,ids:new Set()};v.hours+=hours;v.fish+=fish;v.ids.add(s.id);g.set(key,v);};
+ const band=(v,n,unit)=>Number.isFinite(v)?Math.floor(v/n)*n+" to <"+(Math.floor(v/n)*n+n)+unit:null;
+ const trend=(a,b,t)=>Number.isFinite(a)&&Number.isFinite(b)?a-b>t?"Rising":b-a>t?"Falling":"Steady":null;
+ const dirs=["N","NE","E","SE","S","SW","W","NW"];
+ const condition=r=>Number.isFinite(r.weatherCode)?r.weatherCode===0?"Clear":r.weatherCode<=2?"Partly cloudy":r.weatherCode===3?"Overcast":r.weatherCode<=48?"Fog":r.weatherCode>=95?"Thunderstorm":[71,73,75,77,85,86].includes(r.weatherCode)?"Snow":"Rain / drizzle":null;
+ for(const s of sessions){if(s.endedAt==null)continue;const hours=fishingTime(s,s.endedAt)/3600000,fish=totals(s).caught;add(labels[0],s.venue,s,hours,fish);if(s.peg&&String(s.peg)!=="0")add(labels[1],[s.venue,s.lake,"Peg "+s.peg].filter(Boolean).join(" · "),s,hours,fish);
+ const rows=new Map((s.weather?.rows||[]).filter(r=>Number.isFinite(r.at)).map(r=>[r.at,r])),catches=s.events.filter(e=>e.type==="catch");
+ for(const [at,r] of rows){const end=at+3600000,segments=intervals(s).map(i=>[Math.max(at,i.start),Math.min(end,i.end??s.endedAt)]).filter(([a,b])=>b>a),h=segments.reduce((n,[a,b])=>n+(b-a)/3600000,0);if(!h)continue;const count=catches.filter(e=>e.at>=at&&e.at<end&&segments.some(([a,b])=>e.at>=a&&e.at<=b)).length,prev=rows.get(at-3600000)||{};
+ const values=[band(r.pressure,5," hPa"),band(r.air,5,"°C"),band(r.water,3,"°C"),Number.isFinite(r.direction)?dirs[Math.round(r.direction/45)%8]:null,band(r.wind,5," mph"),condition(r),trend(r.pressure,prev.pressure,.2),trend(r.water,prev.water,.1)];values.forEach((v,i)=>add(labels[i+2],v,s,h,count));}
+ }
+ return Object.fromEntries(labels.map(label=>[label,[...groups[label].values()].map(v=>({name:v.name,hours:v.hours,fish:v.fish,sessions:v.ids.size,rate:v.fish/v.hours})).sort((a,b)=>b.rate-a.rate||b.sessions-a.sessions||b.hours-a.hours)[0]||null]));
+ }
+  return {performance,weights,baits,methods,distanceMethod,poleMethod,catchClock,resolveCatchTime,start,context,append,quick,detailed,undo,totals,timing,end,phase,beginFishing,stopFishing,fishingTime};
 })();

@@ -1,9 +1,9 @@
-import {model as m} from "./model.js?v=0.2.11";
-import {setup} from "./setup.js?v=0.2.11";
-import {bindRepeat} from "./repeat.js?v=0.2.11";
-import {locationLabel} from "./location.js?v=0.2.11";
-import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.11";
-import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.11";
+import {model as m} from "./model.js?v=0.2.12";
+import {setup} from "./setup.js?v=0.2.12";
+import {bindRepeat} from "./repeat.js?v=0.2.12";
+import {locationLabel} from "./location.js?v=0.2.12";
+import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.12";
+import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.12";
 const $=id=>document.getElementById(id);
 let db,active=null,completed=[],weight=64,busy=false,timeMode=0;
 const status=(message,error=false)=>{$("status").textContent=message;$("status").classList.toggle("error",error);};
@@ -50,13 +50,16 @@ $("appSettings").onclick=()=>{if(!$("appSettingsDialog").open)$("appSettingsDial
 $("closeAppSettings").onclick=()=>$("appSettingsDialog").close();
 function renderWeight(){$("pounds").textContent=Math.floor(weight/16);$("ounces").textContent=weight%16;$("weightControls").hidden=detailWeightKind==="unknown";}
 function entry(parent,text){const div=document.createElement("div");div.className="entry";div.textContent=text;parent.append(div);}
+let performanceView=false;
+$("diaryToggle").onclick=()=>{performanceView=!performanceView;paintDiaryView();};
+function paintDiaryView(){$("diaryTitle").textContent=performanceView?"Performance":"Fishing Diary";$("diaryToggle").setAttribute("aria-label",performanceView?"Switch to Fishing Diary":"Switch to Performance");$("historyList").hidden=performanceView;$("statsList").hidden=!performanceView;}
 function history(){
  $("historyList").replaceChildren();$("statsList").replaceChildren();
  const venues=new Map();
  for(const s of [...completed].sort((a,b)=>b.startedAt-a.startedAt)){
   const t=m.totals(s),hours=m.fishingTime(s,s.endedAt)/3600000;
   entry($("historyList"),[s.venue,s.lake,new Date(s.startedAt).toLocaleDateString("en-GB"),t.caught+" fish · "+fmtWeight(t.weightOz)+(t.estimated?" (includes estimates)":"")+(t.unknown?" · "+t.unknown+" unweighed":""),clock(s.endedAt-s.startedAt)].filter(Boolean).join(" · "));
-  const catches=s.events.filter(e=>e.type==="catch").sort((a,b)=>a.at-b.at);if(catches.length){const details=document.createElement("details"),title=document.createElement("summary");details.className="entry";title.textContent=catches.length+" catch record"+(catches.length===1?"":"s");details.append(title);for(const e of catches)entry(details,[new Date(e.at).toLocaleString("en-GB"),e.species,e.weightOz==null?"Not weighed":fmtWeight(e.weightOz),e.method??e.context?.method,e.distanceMetres!=null?e.distanceMetres+" m":"",e.reelTurns!=null?e.reelTurns+" reel turns":"",e.poleSections!=null?e.poleSections+" pole sections":"",e.note].filter(Boolean).join(" · "));$("historyList").append(details);}
+  const catches=s.events.filter(e=>e.type==="catch").sort((a,b)=>a.at-b.at);if(catches.length){const details=document.createElement("details"),title=document.createElement("summary");details.className="entry";title.classList.add("catch-record-title");title.textContent=catches.length+" catch record"+(catches.length===1?"":"s");details.append(title);for(const e of catches)entry(details,[new Date(e.at).toLocaleString("en-GB"),e.species,e.weightOz==null?"Not weighed":fmtWeight(e.weightOz),e.method??e.context?.method,e.distanceMetres!=null?e.distanceMetres+" m":"",e.reelTurns!=null?e.reelTurns+" reel turns":"",e.poleSections!=null?e.poleSections+" pole sections":"",e.note].filter(Boolean).join(" · "));$("historyList").append(details);}
   const photos=s.events.filter(e=>e.type==="catch"&&jpegBytes(e.photo)>0);
   if(photos.length){const details=document.createElement("details");details.className="entry photo-diary";const title=document.createElement("summary");title.textContent=photos.length+" catch photograph"+(photos.length===1?"":"s");details.append(title);for(const e of photos){const fig=document.createElement("figure"),img=document.createElement("img"),cap=document.createElement("figcaption");img.src=e.photo;img.loading="lazy";img.alt=e.species+" catch photograph";cap.textContent=[e.species,e.weightOz==null?"Not weighed":fmtWeight(e.weightOz),new Date(e.at).toLocaleString("en-GB"),e.note].filter(Boolean).join(" · ");fig.append(img,cap);details.append(fig);}$("historyList").append(details);}
   const key=JSON.stringify([s.venue.toLowerCase(),s.lake.toLowerCase()]);
@@ -64,8 +67,10 @@ function history(){
   v.sessions++;v.hours+=hours;v.fish+=t.caught;v.best=Math.max(v.best,t.best);venues.set(key,v);
  }
  if(!completed.length)entry($("historyList"),"No completed sessions yet.");
+ renderPerformance(completed);paintDiaryView();
  for(const v of venues.values())entry($("statsList"),v.name+"\n"+v.sessions+" sessions · "+v.fish+" fish · "+v.hours.toFixed(1)+" hours\n"+(v.hours>0?(v.fish/v.hours).toFixed(2)+" fish/hour":"Catch rate unavailable")+" · Measured best: "+(v.best?fmtWeight(v.best):"—"));
 }
+function renderPerformance(sessions){const p=m.performance(sessions),parent=$("statsList");for(const [label,result] of Object.entries(p)){const div=document.createElement("div");div.className="entry";const title=document.createElement("small"),value=document.createElement("div"),note=document.createElement("div");title.textContent=label;value.className="performance-title";value.textContent=result?.name||"Insufficient data";note.className="performance-note";note.textContent=result?result.rate.toFixed(2)+" fish/hour · "+result.sessions+" sessions · "+result.hours.toFixed(1)+" hours"+(result.sessions<3?" · limited data":""):"No eligible recorded fishing time";div.append(title,value,note);parent.append(div);}entry(parent,"Weather performance uses hourly model data during fishing, including zero-catch periods. Water temperature is estimated. Results are descriptive, not predictions.");}
 function goHome(){setup.cancel();if(active){show(["active"]);render();}else{show(["landing","history"]);const p=setup.plan;$("mainAction").textContent=p?"START SESSION":"PRE-SESSION SETUP";$("mainAction").className=p?"green":"blue";$("editSetup").hidden=!p;$("planTitle").textContent=p?p.venue:"Ready to go fishing?";$("planDetail").textContent=p?[p.sessionDate,p.lake,p.peg?"Peg "+p.peg:"",p.pegFacingDirection?"Facing "+p.pegFacingDirection:""].filter(Boolean).join(" · "):"";history();}}
 $("newSession").onclick=goHome;
 function openSetup(){if(active||busy)return;setup.open();show(["setup"]);}
@@ -100,7 +105,7 @@ for(const [key,values] of [["bait",m.baits],["method",m.methods]])for(const [suf
 $("undo").onclick=()=>run(async()=>{if(active&&m.phase(active)==="fishing")await save(m.undo(active),"Last catch/bite/recast action removed.");});
 $("waterForm").onsubmit=e=>{e.preventDefault();run(async()=>{if(!active)return;const v=Number($("waterInput").value);if(!Number.isFinite(v)||v< -5||v>45)throw Error("Invalid water temperature.");await save(m.append(active,"change",{patch:{water:v}}),"Measured water temperature saved.");$("waterInput").value="";});};
 $("noteForm").onsubmit=e=>{e.preventDefault();run(async()=>{if(!active)return;const note=$("note").value.trim();if(!note)return;await save(m.append(active,"note",{note}),"Session note saved.");$("note").value="";});};
-$("end").onclick=()=>{if(!active||!confirm("End and save this fishing session?"))return;run(async()=>{if(!active)return;const s=m.end(active);await put(s);completed.push(s);active=null;const t=m.totals(s);$("summaryText").textContent=t.caught+" fish · "+fmtWeight(t.weightOz)+(t.estimated?" (includes estimates)":"")+(t.unknown?" · "+t.unknown+" unweighed":"")+" · "+clock(s.endedAt-s.startedAt);try{setup.clear();}catch(e){alert("Session saved; could not clear setup: "+e.message);}timeMode=0;show(["summary"]);status("Completed session saved locally.");});};
+$("end").onclick=()=>{if(!active||!confirm("End and save this fishing session?"))return;run(async()=>{if(!active)return;const latest=setup.sessionWeather,base=active.weather;const weather=latest&&latest.rows?.length?{...latest,rows:[...new Map([...(base?.rows||[]),...latest.rows].map(r=>[r.at,r])).values()]}:base;const s=m.end({...active,weather});await put(s);completed.push(s);active=null;const t=m.totals(s);$("summaryText").textContent=t.caught+" fish · "+fmtWeight(t.weightOz)+(t.estimated?" (includes estimates)":"")+(t.unknown?" · "+t.unknown+" unweighed":"")+" · "+clock(s.endedAt-s.startedAt);try{setup.clear();}catch(e){alert("Session saved; could not clear setup: "+e.message);}timeMode=0;show(["summary"]);status("Completed session saved locally.");});};
 async function init(){try{db=await openDB();db.onversionchange=()=>{db.close();db=null;status("Storage changed. Reload the app.",true);};const all=await readAll();completed=all.filter(s=>s.endedAt!==null);const open=all.filter(s=>s.endedAt===null);if(open.length>1){db.close();db=null;throw Error("Multiple active sessions detected. Recovery needed before further recording.");}active=open[0]||null;goHome();status(active?"Previous session recovered.":"Ready. Data stays on this device.");}catch(e){status("Cannot open local storage: "+e.message,true);}}
 init();setInterval(tick,1000);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("Offline cache unavailable",e));
