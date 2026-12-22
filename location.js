@@ -1,4 +1,4 @@
-// Local location helpers. Never request device location until Start Session.
+// Local location helpers. Request device location only on explicit session start or peg mapping.
 export function coordinates(value){const latitude=value?.latitude??value?.lat,longitude=value?.longitude??value?.lon;return Number.isFinite(latitude)&&Number.isFinite(longitude)&&Math.abs(latitude)<=90&&Math.abs(longitude)<=180?{latitude,longitude}:null;}
 export function postcodeLocation(value,p){const c=coordinates(value);return c?{...c,source:"postcode",postcode:p}:null;}
 export function captureGPS(geo,{timeout=5000,clock=()=>Date.now(),schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id)}={}){

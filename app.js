@@ -1,10 +1,10 @@
-import {bindLakeMap} from "./lake-map.js?v=0.2.18";
-import {model as m} from "./model.js?v=0.2.18";
-import {setup} from "./setup.js?v=0.2.18";
-import {bindRepeat} from "./repeat.js?v=0.2.18";
-import {locationLabel} from "./location.js?v=0.2.18";
-import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.18";
-import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.18";
+import {bindLakeMap} from "./lake-map.js?v=0.2.19";
+import {model as m} from "./model.js?v=0.2.19";
+import {setup} from "./setup.js?v=0.2.19";
+import {bindRepeat} from "./repeat.js?v=0.2.19";
+import {locationLabel} from "./location.js?v=0.2.19";
+import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.19";
+import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.19";
 const $=id=>document.getElementById(id);
 let db,active=null,completed=[],weight=64,busy=false,timeMode=0;
 const displayDefaults={count:5,warning:true,mode:0,awake:false},displayKey="ProFishingLogger:"+location.pathname.split("/")[1]+":display";let displayPrefs={...displayDefaults};try{const p=JSON.parse(localStorage.getItem(displayKey)||"null");if(p){displayPrefs={count:Number.isInteger(p.count)&&p.count>=2&&p.count<=100?p.count:5,warning:p.warning!==false,mode:[0,1,2,3].includes(p.mode)?p.mode:0,awake:p.awake===true};}}catch{}timeMode=displayPrefs.mode;

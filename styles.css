@@ -49,3 +49,5 @@ img,canvas,svg{max-width:100%}
 @media(max-width:320px){main{padding-left:6px;padding-right:6px}.timer-row{grid-template-columns:40px minmax(0,1fr) 40px}.timer-undo,.timer-row .header-weather{width:40px}.action-grid{gap:4px}.catch{padding:8px 4px}.compact-cycle .detail-cycle{grid-template-columns:22px minmax(0,1fr) 22px}}
 
 #pegMappingDialog label{margin-top:10px}#mappingPeg{display:grid;place-items:center;background:#202c34;border-radius:10px;font-size:1.4rem}#mappingCompass{display:grid;justify-items:center;gap:8px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#mappingCompass.holding{outline:3px solid #4ade80}#mappingHeading{font-size:1.8rem;color:#4ade80}.mapping-dial{width:100px;height:100px;border:2px solid #8ce0ac;border-radius:50%;display:grid;place-items:center;position:relative}.mapping-dial>span:first-child{position:absolute;top:4px;font-size:.8rem}#mappingNeedle{font-size:3rem;color:#4ade80;line-height:1}#mappingSaved{color:#8ce0ac}#mappingStatus{font-size:.85rem;overflow-wrap:anywhere}
+
+#mappingGPS{text-align:center;color:#8ce0ac;font-size:.85rem;margin:8px 0 12px;overflow-wrap:anywhere}
