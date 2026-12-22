@@ -1,10 +1,10 @@
-import {bindLakeMap} from "./lake-map.js?v=0.2.13";
-import {model as m} from "./model.js?v=0.2.13";
-import {setup} from "./setup.js?v=0.2.13";
-import {bindRepeat} from "./repeat.js?v=0.2.13";
-import {locationLabel} from "./location.js?v=0.2.13";
-import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.13";
-import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.13";
+import {bindLakeMap} from "./lake-map.js?v=0.2.14";
+import {model as m} from "./model.js?v=0.2.14";
+import {setup} from "./setup.js?v=0.2.14";
+import {bindRepeat} from "./repeat.js?v=0.2.14";
+import {locationLabel} from "./location.js?v=0.2.14";
+import {nextTimeMode,elapsedClock as clock,timeDisplay} from "./time-display.js?v=0.2.14";
+import {bindQuickPress,preparePhoto,jpegBytes} from "./catch-ui.js?v=0.2.14";
 const $=id=>document.getElementById(id);
 let db,active=null,completed=[],weight=64,busy=false,timeMode=0;
 const status=(message,error=false)=>{$("status").textContent=message;$("status").classList.toggle("error",error);};
@@ -30,7 +30,7 @@ bindDetailCycle("weightKind",delta=>{detailWeightKind=cycleChoice(weightKinds,de
 for(const [id,key] of measureFields)bindDetailCycle(id,delta=>{if($(id+"Prev").disabled)return;const old=measureValue(id)??0,next=Math.max(0,Math.min(9999,old+delta));(detailDistances[detailMethod]??={})[key]=next===0?null:next;paintDistance();});
 bindDetailCycle("pounds",delta=>{weight=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,weight+16*delta));renderWeight();});
 bindDetailCycle("ounces",delta=>{weight=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,weight+delta));renderWeight();});
-bindLakeMap(()=>active?.location);
+try{bindLakeMap(()=>active?.location);}catch(e){console.warn("Map unavailable",e);$("lakeMapButton").disabled=true;}
 function render(){
  if(!active)return;
  const c=m.context(active),t=m.totals(active);
