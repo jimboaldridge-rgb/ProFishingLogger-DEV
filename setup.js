@@ -1,8 +1,8 @@
-import {MODELS,DEFAULTS,FIELDS,validSettings,postcode,validPostcode,today,periods,rowsFor,weatherReading,currentGaugeReading,colours,download,resolvePostcode} from "./weather.js?v=0.2.16";
-import {graph,chartWindow,dailySummary,renderDailyIcon,currentSummary} from "./charts.js?v=0.2.16";
-import {DIRECTIONS,directionName,stepDirection,validDirection,recallDirection,saveDirection} from "./directions.js?v=0.2.16";
-import {bindRepeat} from "./repeat.js?v=0.2.16";
-import {coordinates,postcodeLocation,locationKey,sessionLocation} from "./location.js?v=0.2.16";
+import {MODELS,DEFAULTS,FIELDS,validSettings,postcode,validPostcode,today,periods,rowsFor,weatherReading,currentGaugeReading,colours,download,resolvePostcode} from "./weather.js?v=0.2.17";
+import {graph,chartWindow,dailySummary,renderDailyIcon,currentSummary} from "./charts.js?v=0.2.17";
+import {DIRECTIONS,directionName,stepDirection,validDirection,recallDirection,saveDirection} from "./directions.js?v=0.2.17";
+import {bindRepeat} from "./repeat.js?v=0.2.17";
+import {coordinates,postcodeLocation,locationKey,sessionLocation} from "./location.js?v=0.2.17";
 const $=id=>document.getElementById(id),key="ProFishingLogger-v02-"+(location.pathname.includes("ProFishingLogger-DEV")?"DEV":"local")+"-";
 function load(k,fallback){try{return JSON.parse(localStorage.getItem(key+k))??fallback;}catch{return fallback;}}
 function store(k,v){localStorage.setItem(key+k,JSON.stringify(v));}

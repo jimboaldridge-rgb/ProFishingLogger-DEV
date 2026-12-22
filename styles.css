@@ -27,3 +27,23 @@ main{min-height:100dvh;display:flex;flex-direction:column;padding-bottom:0}.app-
 .diary-heading{flex-wrap:wrap}.diary-heading select{flex:1;min-width:0;width:auto;max-width:55%;font-size:.85rem}.catch-gallery-icon{float:right;color:#4ade80;background:transparent;border:0;padding:0 4px;min-height:28px;width:36px}.catch-record-title{min-height:30px}.gallery-photo{padding:0;overflow:hidden;background:transparent;border:0}.gallery-photo img{width:100%;display:block;border-radius:6px}#galleryPhotos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#largePhoto{width:100%;max-height:70vh;object-fit:contain}.version-area{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}#updateAvailable{color:#4ade80;background:transparent;border:0;padding:4px 0;min-height:32px;text-align:left;font-size:.85rem}#updateStatus{font-size:.75rem}
 
 .gauge .live-status{font-size:9px;line-height:1.2;white-space:nowrap}.gauge{grid-template-rows:auto minmax(2.6em,auto) auto auto;align-items:center}.gauge strong{align-self:center}#weatherPeriod{font-size:18px;font-weight:700}#timeValue.overdue{color:#ef4444}#displayForm input[type=checkbox]{width:auto}#displayForm{display:grid;gap:12px}
+
+/* Mobile viewport containment; preserve pinch zoom and accessibility. */
+html{width:100%;max-width:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{width:100%;max-width:100%;margin:0}
+main{width:100%;min-width:0;max-width:560px;min-height:100vh;min-height:100dvh}
+main>*,section>*,form>*,label>*,.grid>*,.action-grid>*,.gauge-grid>*,.timer-row>*,.diary-heading>*,.app-footer>*{min-width:0;max-width:100%}
+section,form,label,fieldset,details,summary,.entry,.panel,.weather-chart{min-width:0;max-width:100%;overflow-wrap:anywhere}
+section,form,label{grid-template-columns:minmax(0,1fr)}
+button,input,select,textarea,output{max-width:100%;min-width:0}
+button{overflow-wrap:anywhere}
+.action-grid button span{white-space:normal}
+dialog{box-sizing:border-box;width:calc(100% - 20px);max-width:540px;min-width:0;max-height:90vh;max-height:90dvh;margin:auto;padding:clamp(10px,3vw,16px);overflow:auto}
+dialog>*{min-width:0;max-width:100%}
+img,canvas,svg{max-width:100%}
+.map-viewport img{max-width:none}
+.gauge .live-status{white-space:normal}
+.timer-row .main-time strong{font-size:clamp(1.35rem,7.8vw,3rem)}
+.timer-row .main-time small{overflow-wrap:anywhere}
+@media(max-width:380px){main{padding-left:10px;padding-right:10px}.cycle{grid-template-columns:30px minmax(0,1fr) 30px}.peg-control{grid-template-columns:44px minmax(0,1fr) 44px}.tile,.panel{padding:8px}.grid{gap:6px}.gauge{padding:5px}.diary-heading select{max-width:100%}}
+@media(max-width:320px){main{padding-left:6px;padding-right:6px}.timer-row{grid-template-columns:40px minmax(0,1fr) 40px}.timer-undo,.timer-row .header-weather{width:40px}.action-grid{gap:4px}.catch{padding:8px 4px}.compact-cycle .detail-cycle{grid-template-columns:22px minmax(0,1fr) 22px}}
