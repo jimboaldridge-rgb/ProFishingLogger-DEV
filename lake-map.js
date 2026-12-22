@@ -1,4 +1,4 @@
-import {coordinates} from "./location.js?v=0.2.14";
+import {coordinates} from "./location.js?v=0.2.15";
 export function project(lat,lon,z){const n=256*2**z,phi=Math.max(-85.05112878,Math.min(85.05112878,lat))*Math.PI/180;return {x:(lon+180)/360*n,y:(1-Math.asinh(Math.tan(phi))/Math.PI)/2*n};}
 export function tileURL(z,x,y){const n=2**z;if(y<0||y>=n)return null;return "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"+z+"/"+y+"/"+((x%n+n)%n);}
 export function bindLakeMap(getLocation){const $=id=>document.getElementById(id),dialog=$("lakeMapDialog"),view=$("mapViewport"),tiles=$("mapTiles"),marker=$("mapMarker"),status=$("mapStatus");let loc=null,z=17,c={x:0,y:0},generation=0,points=new Map(),pinch=null,scheduled=false;const images=new Map();
