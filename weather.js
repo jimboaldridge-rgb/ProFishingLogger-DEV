@@ -1,5 +1,5 @@
 // Adapted from ProMatchClicker feature/v0.2.5 (48572e7): 72h EMA, 24h warmup and colour thresholds.
-import {coordinates,postcodeLocation,locationKey} from "./location.js?v=0.2.23";
+import {coordinates,postcodeLocation,locationKey} from "./location.js?v=0.2.24";
 export const MODELS={ukmo_seamless:"UKMO",ecmwf_ifs025:"ECMWF IFS 0.25°",icon_seamless:"ICON",gfs_seamless:"GFS"};
 export const DEFAULTS={model:"ukmo_seamless",mode:"forecast",ffiCold:7,ffiWarm:10,ffiLow:7,ffiHigh:30,fdiLow:1000,fdiMidLow:1010,fdiMidHigh:1020,fdiHigh:1030,airMin:-10,airMax:40};
 export const FIELDS=[["ffiCold","Difficult water threshold",0,35,.5],["ffiWarm","Warmer water threshold",0,35,.5],["ffiLow","Low water caution",0,35,.5],["ffiHigh","High water caution",0,35,.5],["fdiLow","Low pressure caution",925.6,1053.6,.1],["fdiMidLow","Pressure transition low",925.6,1053.6,.1],["fdiMidHigh","Pressure transition high",925.6,1053.6,.1],["fdiHigh","High pressure caution",925.6,1053.6,.1],["airMin","Air gauge minimum",-50,50,1],["airMax","Air gauge maximum",-50,60,1]];
@@ -38,3 +38,39 @@ export async function download(p,date,model,signal,location=null,rolling=false){
 export function currentGaugeReading(data,now=Date.now(),online=true,confirmed=false){const rows=(data?.rows||[]).filter(r=>Number.isFinite(r.at)&&r.at<=now).sort((a,b)=>b.at-a.at),reading=rows[0]||{},previous=rows.find(r=>r.at===reading.at-3600000)||{};return {reading,previous,live:!!(online&&confirmed&&Number.isFinite(reading.at)&&now-reading.at<3600000&&now-data.downloadedAt<1800000)};}
 
 export function rollingRows(rows,now=Date.now()){return rows.filter(r=>Number.isFinite(r.at)&&r.at<now+86400000&&r.at+3600000>now).sort((a,b)=>a.at-b.at);}
+
+// ProMatchClicker DEV ee7a091e5c071f848b11b5a574797563e7ce3909; original FFI and FDI algorithms, forecast adapter.
+export const FFI_VERSION="ffi-60-30-10-v0.1";
+const wxRound=v=>Math.round(v*10)/10;
+function wxSetup(ctx){return ctx;}
+function wxRow(m,t){return m?.rows?.find(r=>r[0]===Math.floor(t/3600000)*3600000)??null;}
+function wxReading(w,t){const r=wxRow(w?.m,t);return {values:{water:r?.[10]??null,pressure:r?.[2]??null},sources:{water:Number.isFinite(r?.[10])?"estimated":"missing"},hit:{m:w?.m},r,manual:{}};}
+function wxFFI(q,w,ctx,t,p){
+    const v=q.values.water;if(!Number.isFinite(v))return {score:null,trend:null,clarity:null,trendSource:"missing",weight:0};
+    const clamp=x=>Math.max(0,Math.min(100,x));
+    const peak=Math.max(p.ffiWarm+1,(p.ffiWarm+p.ffiHigh)/2),hot=Math.max(peak+1,p.ffiHigh);
+    const temp=clamp(v<p.ffiCold?40*v/Math.max(1,p.ffiCold):v<p.ffiWarm?40+30*(v-p.ffiCold)/(p.ffiWarm-p.ffiCold):v<=peak?70+30*(v-p.ffiWarm)/(peak-p.ffiWarm):100-60*(v-peak)/(hot-peak));
+    let trend=null,trendSource="missing";
+    if(w?.mode!=="forecast"&&q.sources.water==="measured"){
+        const now=q.manual.waterAt,old=(w?.manual??[]).filter(m=>Number.isFinite(m.water)&&Number.isFinite(m.waterAt)&&now-m.waterAt>=3600000&&now-m.waterAt<=172800000).sort((a,b)=>Math.abs(now-a.waterAt-86400000)-Math.abs(now-b.waterAt-86400000))[0];
+        if(old){trend=(v-old.water)*86400000/(now-old.waterAt);trendSource="measured";}
+    }
+    if(trend===null){const before=wxRow(q.hit?.m,t-86400000)?.[10];if(Number.isFinite(before)&&Number.isFinite(q.r?.[10])){trend=q.r[10]-before;trendSource="estimated";}}
+    const clarity=wxSetup(ctx)?.clarity??null;
+    let sum=temp*60,weight=60;
+    if(trend!==null){sum+=clamp(50+25*trend)*30;weight+=30;}
+    if(Number.isInteger(clarity)&&clarity>=1&&clarity<=10){sum+=(100-10*Math.abs(clarity-5))*10;weight+=10;}
+    return {score:Math.round(sum/weight),trend:trend===null?null:wxRound(trend),clarity,trendSource,weight};
+}
+function wxFFIArrow(q,w,ctx,t,ffi,p,asOf=Date.now()){
+    if(ffi.score===null||!w)return "";
+    const earlier=t-1800000,oldQ=wxReading(w,earlier,false,asOf,Math.min(asOf,earlier));
+    const old=wxFFI(oldQ,w,ctx,earlier,p);
+    if(old.score===null||old.weight!==ffi.weight||old.trendSource!==ffi.trendSource||oldQ.sources.water!==q.sources.water)return "";
+    return ffi.score>old.score?"↑":ffi.score<old.score?"↓":"→";
+}
+
+function weatherIndication(pressure,water,p){
+    return {depth:pressure>=p.fdiMidHigh?"Shallow":"Bottom",depthColor:pressure<p.fdiLow||pressure>p.fdiHigh?"#ef4444":pressure>=p.fdiMidLow&&pressure<p.fdiMidHigh?"#f59e0b":"#4ade80",feedingColor:water<p.ffiLow||water>p.ffiHigh||water<p.ffiCold?"#ef4444":water<p.ffiWarm?"#f59e0b":"#4ade80",temperatureBand:water<p.ffiCold?"Difficult":water<p.ffiWarm?"Transitional":"Warmer"};
+}
+export function fishIndices(data,p,t=Date.now(),clarity=null){const w={mode:"forecast",m:{rows:(data?.rows||[]).map(r=>[r.at,r.air,r.pressure,null,null,null,null,null,null,null,r.water])}},ctx={clarity},q=wxReading(w,t),v=q.values,ffi=wxFFI(q,w,ctx,t,p),arrow=wxFFIArrow(q,w,ctx,t,ffi,p),i=weatherIndication(v.pressure??p.fdiMidLow,v.water??p.ffiCold,p);return {...ffi,arrow,depth:Number.isFinite(v.pressure)?i.depth:null,depthColor:Number.isFinite(v.pressure)?i.depthColor:"#9ca3af",feedingColor:Number.isFinite(v.water)?i.feedingColor:"#9ca3af",pressure:v.pressure,water:v.water,air:q.r?.[1]??null};}
