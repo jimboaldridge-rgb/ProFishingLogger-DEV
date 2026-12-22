@@ -1,8 +1,8 @@
-import {MODELS,DEFAULTS,FIELDS,validSettings,postcode,validPostcode,today,periods,rowsFor,weatherReading,currentGaugeReading,colours,download,resolvePostcode} from "./weather.js?v=0.2.20";
-import {graph,chartWindow,dailySummary,renderDailyIcon,currentSummary} from "./charts.js?v=0.2.20";
-import {DIRECTIONS,directionName,stepDirection,validDirection,recallDirection,saveDirection,compassDirection,compassHeading} from "./directions.js?v=0.2.20";
-import {bindRepeat} from "./repeat.js?v=0.2.20";
-import {coordinates,postcodeLocation,locationKey,sessionLocation} from "./location.js?v=0.2.20";
+import {MODELS,DEFAULTS,FIELDS,validSettings,postcode,validPostcode,today,periods,rowsFor,weatherReading,currentGaugeReading,colours,download,resolvePostcode} from "./weather.js?v=0.2.21";
+import {graph,chartWindow,dailySummary,renderDailyIcon,currentSummary} from "./charts.js?v=0.2.21";
+import {DIRECTIONS,directionName,stepDirection,validDirection,recallDirection,saveDirection,compassDirection,compassHeading} from "./directions.js?v=0.2.21";
+import {bindRepeat} from "./repeat.js?v=0.2.21";
+import {coordinates,postcodeLocation,locationKey,sessionLocation} from "./location.js?v=0.2.21";
 const $=id=>document.getElementById(id),key="ProFishingLogger-v02-"+(location.pathname.includes("ProFishingLogger-DEV")?"DEV":"local")+"-";
 function load(k,fallback){try{return JSON.parse(localStorage.getItem(key+k))??fallback;}catch{return fallback;}}
 function store(k,v){localStorage.setItem(key+k,JSON.stringify(v));}
@@ -63,3 +63,10 @@ async function lockMapping(){mappingHold=null;mc.classList.remove("holding");if(
 mc.addEventListener("pointerdown",e=>{if(mc.disabled||e.button!==0)return;cancelMappingHold();try{mc.setPointerCapture(e.pointerId);}catch{}mc.classList.add("holding");mappingHold=setTimeout(lockMapping,1000);});for(const ev of ["pointerup","pointercancel","lostpointercapture","pointerleave"])mc.addEventListener(ev,cancelMappingHold);mc.addEventListener("contextmenu",e=>e.preventDefault());mc.addEventListener("keydown",e=>{if((e.key===" "||e.key==="Enter")&&!e.repeat&&!mc.disabled){e.preventDefault();cancelMappingHold();mc.classList.add("holding");mappingHold=setTimeout(lockMapping,1000);}});mc.addEventListener("keyup",cancelMappingHold);window.addEventListener("blur",cancelMappingHold);document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelMappingHold();mappingAt=0;mc.disabled=true;$("mappingEnable").classList.remove("green");}});$("mappingClose").onclick=()=>md.close();md.addEventListener("close",stopMapping);
 
 setInterval(()=>{if(md.open){if(mappingLiveGPS&&Date.now()-mappingLiveGPS.at>15000){mappingLiveGPS=null;mappingGPSError="Waiting for fresh GPS";}paintMappingGPS();}},1000);
+
+const resetDialog=$("mappingResetDialog");
+function clearPegMappings(venues){return venues.map(v=>({...v,pegDirections:[]}));}
+$("mappingReset").onclick=()=>{if(mappingPending)return;cancelMappingHold();$("mappingResetPin").value="";$("mappingResetError").textContent="";resetDialog.showModal();};
+$("mappingResetCancel").onclick=()=>resetDialog.close();
+resetDialog.addEventListener("close",()=>{$("mappingResetPin").value="";});
+$("mappingResetForm").onsubmit=e=>{e.preventDefault();if($("mappingResetPin").value!=="0000"){$("mappingResetError").textContent="Incorrect PIN.";return;}if(mappingPending){$("mappingResetError").textContent="Wait until the current mapping finishes.";return;}if(!window.confirm("Permanently delete ALL saved venue and peg compass and GPS mappings?"))return;try{const next=clearPegMappings(catalog);if(plan){const p={...plan,pegFacingDirection:null};store("plan",p);plan=p;}store("venues",next);catalog=next;stopMapping();facing="";syncFacing(true);renderFacing();paintMapping();$("mappingHeading").textContent="—°";$("mappingNeedle").style.transform="";mappingGPSMessage="All saved peg mappings cleared."; $("mappingStatus").textContent=mappingGPSMessage;resetDialog.close();}catch(e){$("mappingResetError").textContent="Reset could not complete: "+e.message;}};
